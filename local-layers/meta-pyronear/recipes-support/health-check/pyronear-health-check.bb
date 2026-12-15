@@ -7,7 +7,8 @@ LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/Apache-2.0;md5=89aea4e17d99a7ca
 inherit systemd
 
 # rauc-mark-good provides the unit that waits on boot-complete.target
-RDEPENDS:${PN} += "rauc rauc-mark-good docker-moby"
+# coreutils: the script needs timeout, which the busybox defconfig does not enable
+RDEPENDS:${PN} += "rauc rauc-mark-good docker-moby coreutils"
 
 SRC_URI = " \
     file://pyronear-health-check.sh \
