@@ -58,6 +58,7 @@ IMAGE_INSTALL += " \
 # Update
 IMAGE_INSTALL += " \
     rauc \
+    pyronear-health-check \
 "
 
 # =========================================================================

@@ -1,0 +1,18 @@
+[Unit]
+Description=PyroNear health check (gates RAUC mark-good)
+# rauc-mark-good.service Requires= and is After= boot-complete.target:
+# if this unit fails, the target fails and the slot is not marked good.
+Before=boot-complete.target
+After=data.mount docker.service NetworkManager.service
+Wants=docker.service NetworkManager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/pyronear-health-check.sh
+# The script retries for HEALTH_TIMEOUT (300s) itself
+TimeoutStartSec=420
+
+[Install]
+RequiredBy=boot-complete.target
+WantedBy=multi-user.target
