@@ -34,8 +34,8 @@ sudo bmaptool copy pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2 /dev/<sd-car
 sync
 ```
 
-Write down the git commit the image was built from. All images report version
-`1.0`, so you cannot tell them apart once flashed.
+The image carries its version, taken from git (see "Versioning" in the
+[README](../README.md)). You will read it on the Pi in the next step.
 
 ## 2. First boot
 
@@ -56,6 +56,7 @@ ssh pi@<pi-ip>
 Check that the system is healthy:
 
 ```bash
+cat /etc/os-release
 df -h /data
 systemctl --failed
 sudo rauc status
@@ -63,7 +64,8 @@ sudo rauc status
 
 Expected:
 
-* `/data` takes the rest of the card (the system itself uses about 2 GB).
+* `VERSION_ID` is the version you built, and `BUILD_ID` its git commit.
+* `/data` takes the rest of the card (the system itself uses about 3 GB).
 * No failed unit.
 * The booted slot shows `boot status: good`.
 
@@ -226,8 +228,11 @@ Ask the VPN administrator for the station's `.ovpn` file and its passphrase.
 Copy the file to the Pi:
 
 ```bash
-scp <station>.ovpn pi@<pi-ip>:/home/pi/
+scp -O <station>.ovpn pi@<pi-ip>:/home/pi/
 ```
+
+`-O` is needed here and in step 8: the Pi's SSH server does not support SFTP,
+which `scp` uses by default.
 
 On the Pi:
 
@@ -287,7 +292,7 @@ bitbake pyronear-bundle-prod
 Copy it to the Pi and install it, from the same folder as in step 1:
 
 ```bash
-scp pyronear-bundle-prod-pyronear-rpi5.raucb pi@<pi-ip>:/home/pi/
+scp -O pyronear-bundle-prod-pyronear-rpi5.raucb pi@<pi-ip>:/home/pi/
 ssh -t pi@<pi-ip> "sudo rauc install /home/pi/pyronear-bundle-prod-pyronear-rpi5.raucb && sudo reboot"
 ```
 
@@ -300,6 +305,8 @@ sudo rauc status
 ```
 
 Expected: the Pi booted from the other slot, and it shows `boot status: good`.
+The slot is marked good only once the health check has passed, which can take
+up to five minutes after boot.
 
 Good to know:
 
