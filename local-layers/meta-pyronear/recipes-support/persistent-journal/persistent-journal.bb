@@ -9,6 +9,7 @@ inherit systemd
 SRC_URI = " \
     file://persistent-journal.service \
     file://10-persistent.conf \
+    file://journal-flush-mounts.conf \
 "
 
 S = "${UNPACKDIR}"
@@ -23,11 +24,15 @@ do_install() {
     install -d ${D}${systemd_system_unitdir}
     install -m 0644 ${UNPACKDIR}/persistent-journal.service ${D}${systemd_system_unitdir}/persistent-journal.service
 
+    install -d ${D}${systemd_system_unitdir}/systemd-journal-flush.service.d
+    install -m 0644 ${UNPACKDIR}/journal-flush-mounts.conf ${D}${systemd_system_unitdir}/systemd-journal-flush.service.d/10-persistent-journal.conf
+
     install -d ${D}${sysconfdir}/systemd/journald.conf.d
     install -m 0644 ${UNPACKDIR}/10-persistent.conf ${D}${sysconfdir}/systemd/journald.conf.d/10-persistent.conf
 }
 
 FILES:${PN} += " \
     ${systemd_system_unitdir}/persistent-journal.service \
+    ${systemd_system_unitdir}/systemd-journal-flush.service.d/10-persistent-journal.conf \
     ${sysconfdir}/systemd/journald.conf.d/10-persistent.conf \
 "
