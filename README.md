@@ -154,6 +154,23 @@ Start the compilation of the `pyronear-image` custom image:
 
   **It is recommended to start by creating the image in dev mode in order to carry out the system configuration more efficiently thanks to the user "root" without password**
 
+### Versioning
+
+The OS version comes from git, so every image and bundle can be traced back to a commit.
+
+* To release a version, tag `main` and push the tag, then build:
+
+  ```bash
+  git tag v1.2.0
+  git push origin v1.2.0
+  ```
+
+* On the tag, the version is `1.2.0`. Three commits later it is `1.2.0-3-gabc1234`. Uncommitted changes add `-dirty`. Without any tag, it is the short commit.
+* On a device, read it with `cat /etc/os-release`: `VERSION_ID` is the version and `BUILD_ID` is the commit.
+* For a bundle, `rauc info <bundle>.raucb` shows the same version.
+
+The build needs the tags: fetch them with `git fetch --tags` if your clone does not have them.
+
 ## 💾 Flash the microSD card
 
 **This step runs on your host, not inside the container**: exit the container shell (or open a new terminal on your host) so that `bmaptool` has direct access to the microSD card device. The build outputs are visible either way, since the project's root folder is bind-mounted at the same path on the host and in the container.
