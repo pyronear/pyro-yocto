@@ -1,40 +1,32 @@
-# Set up a station: from a blank SD card to a running engine
+# Set up a station
 
-This guide goes from a built Pyro OS image to a Raspberry Pi 5 running the
-Pyro-Engine containers, deployed with
+How to go from a blank SD card to a Raspberry Pi 5 running the Pyro-Engine
+containers, deployed with
 [pi-manager-template](https://github.com/pyronear/pi-manager-template).
 
-It assumes the image is already built. To build it, follow the
-[README](../README.md) up to "Build the pyronear-image".
+The image must already be built: see the [README](../README.md).
 
-## The short version
+## Before you start
 
-1. Flash the SD card and boot the Pi.
-2. Do **not** run `make init-one-engine`: the image replaces it.
-3. Describe the station in your private `pi-manager-X` repo.
-4. Run `make deploy-one-engine SITE=<station>`.
-5. Set up by hand what the image does not cover yet (VPN, see step 7).
+You need:
 
-## What you need
-
-* A Raspberry Pi 5, a microSD card (4 GB minimum), Ethernet.
-* The built image: `pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2` and its `.wic.bmap`.
-* A clone of [pi-manager-template](https://github.com/pyronear/pi-manager-template)
-  and, next to it, your private `pi-manager-X` repo (inventory and secrets).
-  [pi-manager-example](https://github.com/pyronear/pi-manager-example) shows the
-  layout with fake data: copy its structure, do not fill it in.
-* An alert API reachable over HTTPS, with an admin login.
-* At least one camera on the same network as the Pi.
+* A Raspberry Pi 5, a microSD card (4 GB minimum) and an Ethernet cable.
+* The built image, `pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2`.
+* The password of the `pi` user. Ask the person who built the image.
+* Internet access from the Pi, to reach GitHub, Docker Hub and the alert API.
+* An admin login on the alert API.
+* At least one camera reachable from the Pi.
 
 ## 1. Flash the SD card
 
-On the build host, outside the build container:
+Run this on the build host, outside the build container. Find the SD card
+device first (for example `/dev/sdb`) and unmount its partitions:
 
 ```bash
 lsblk
 ```
 
-Find the SD card device (for example `/dev/sdb`), unmount its partitions, then:
+Then write the image:
 
 ```bash
 cd bitbake-builds/pyro-wrynose-pyro-rpi5/build/tmp/deploy/images/pyronear-rpi5/
@@ -42,220 +34,219 @@ sudo bmaptool copy pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2 /dev/<sd-car
 sync
 ```
 
-Write down the commit the image was built from (`git log -1 --oneline` at
-build time). The OS version is always `1.0` today, so once flashed two images
-cannot be told apart on the Pi.
+Write down the git commit the image was built from. All images report version
+`1.0`, so you cannot tell them apart once flashed.
 
 ## 2. First boot
 
-Insert the card, plug Ethernet and power. The first boot expands the `/data`
-partition to fill the card.
+Insert the card, plug in Ethernet, then power. Wait about two minutes.
 
-The Pi takes a DHCP lease **and** keeps the fixed address `10.0.0.10` on `eth0`:
+The Pi has two addresses on Ethernet:
 
-* Plugged into a router: use the DHCP address (look it up on the router, or with
-  `ip a` on the [UART console](../README.md#-debug-connection)).
-* Direct cable to your PC: use `10.0.0.10`, with your PC on `10.0.0.0/24`.
+* The one your router gives it (DHCP). Look it up on the router.
+* The fixed address `10.0.0.10`. Use it with a direct cable to your PC, after
+  giving your PC an address in `10.0.0.0/24`.
 
-Log in as `pi` (see
-[Pi user login and password](../README.md#️-pi-user-login-and-password)):
+Connect:
 
 ```bash
 ssh pi@<pi-ip>
 ```
 
-Check the image is healthy before going further:
+Check that the system is healthy:
 
 ```bash
 df -h /data
 systemctl --failed
-systemctl status expand-data.service pyronear-health-check.service rauc-mark-good.service --no-pager
 sudo rauc status
 ```
 
-Expected: `/data` is close to the card size, no failed unit, the three services
-are `active (exited)`, and the booted slot is `good`.
+Expected:
 
-## 3. What the image already does
+* `/data` takes the rest of the card (the system itself uses about 2 GB).
+* No failed unit.
+* The booted slot shows `boot status: good`.
 
-On Raspberry Pi OS, `make init-one-engine` (`rpi-init.yml`) prepares the Pi. On
-Pyro OS it cannot run: its first task calls `apt`, which does not exist here.
-Most of its work is already in the image.
+## 3. Skip `make init-one-engine`
 
-| `init-one-engine` step | On Pyro OS |
+On Raspberry Pi OS, this command prepares a new Pi. Do not run it on Pyro OS:
+it uses `apt`, which the image does not have. The image already contains most
+of what it installs.
+
+| What `init-one-engine` sets up | On Pyro OS |
 |---|---|
-| System packages, git | In the image |
-| Docker and Docker Compose | In the image |
-| NetworkManager | In the image |
-| OpenVPN | Binary in the image, client config to add by hand (step 7) |
-| SSH authorized keys | Not set, add by hand (step 5) |
-| Wi-Fi, static IP | Not set, `nmcli` by hand (step 7) |
-| Stream registration on mediamtx | Server side, `make update-mediamtx-conf` (step 7) |
-| Reverse SSH tunnel | Not available yet |
-| Grafana Alloy monitoring | Not available yet |
+| System packages, git, Docker, NetworkManager | Already in the image |
+| OpenVPN | In the image, you add the client config (step 7) |
+| Wi-Fi, static IP | You set them with `nmcli` (step 7) |
+| Live stream registration | Separate command (step 7) |
+| Reverse SSH tunnel, Grafana Alloy | Not available yet, see [#5](https://github.com/pyronear/pyro-yocto/issues/5) |
 
-Tracking issue for the missing parts: [#5](https://github.com/pyronear/pyro-yocto/issues/5).
+## 4. Create your private configuration repo
 
-## 4. Describe the station in `pi-manager-X`
+pi-manager-template holds the playbooks. Your stations and secrets live in a
+second, **private** repo, called `pi-manager-X` here.
 
-All of this happens in your private sister repo, not in the template.
+Clone the template, then start `pi-manager-X` as a copy of
+[pi-manager-example](https://github.com/pyronear/pi-manager-example), next to it:
 
-**Cameras in the API.** The deploy fetches one token per camera, so the cameras
-must exist in the API first. Create them with the helpers in
-`pi-manager-template/init_script/` (see the template's
-[how-to](https://github.com/pyronear/pi-manager-template/blob/main/docs/howto/how-to-configure-a-new-raspberry.md))
-and keep the returned ids.
-
-**Inventory**, in `inventory/hosts_prod`:
-
-```yaml
-all:
-  hosts:
-    my-station:
-      ansible_host: <pi-ip>
-  children:
-    engine_servers:
-      hosts:
-        my-station:
+```bash
+git clone https://github.com/pyronear/pi-manager-template.git
+git clone https://github.com/pyronear/pi-manager-example.git pi-manager-X
 ```
 
-**Host variables**, in `host_vars/my-station/vars.yml` (at the repo root):
+The example only contains fake values. Replace them:
+
+| File in `pi-manager-X` | What to change |
+|---|---|
+| `inventory/hosts_prod` | Rename `example-station` to your station name and set `ansible_host` to the Pi's address |
+| `host_vars/example-station/` | Rename the folder to your station name |
+| `host_vars/<station>/vars.yml` | `config_json`: your cameras (see below). Add `watchdog_type: "no_watchdog"` |
+| `inventory/group_vars/envprod/vars.yml` | `api_dns`: host name of the alert API, without `https://` |
+| `inventory/group_vars/engine_servers/vars.yml` | `pyro_engine_git_ref` and `pyro_engine_docker_tag`: the engine version. Add `ansible_become_pass: "{{ ansible_password }}"` |
+
+`watchdog_type: "no_watchdog"` means the Pi reboots itself every night at
+midnight. The other values need extra hardware.
+
+**Cameras.** Each camera must exist in the alert API before you deploy. Create
+them with the scripts in `pi-manager-template/init_script/`
+([how-to](https://github.com/pyronear/pi-manager-template/blob/main/docs/howto/how-to-configure-a-new-raspberry.md)).
+`create_cameras.py` prints, for each camera, its `id`, its `pose_ids` and its
+`patrol_ids`. Copy them into `config_json`:
 
 ```yaml
-watchdog_type: "no_watchdog"   # nightly reboot at midnight, no extra hardware
 config_json: |
     {
         "<camera-ip>": {
-            "adapter": "reolink-823S2",
-            "id": "<camera id in the API>",
             "name": "my-station-01",
+            "adapter": "reolink-823S2",
             "type": "ptz",
-            "poses": [0, 1, 2],
-            "pose_ids": [1, 2, 3],
+            "id": "<id>",
+            "poses": [<patrol_ids>],
+            "pose_ids": [<pose_ids>],
             "bbox_mask_url": "",
             "token": ""
         }
     }
 ```
 
-**Secrets**, in `host_vars/my-station/vars.vault.yml`, encrypted with
-`ansible-vault`:
+Passwords are set in step 5, once the Ansible container is running.
 
-```yaml
-ansible_password: "<password of the pi user>"
-```
+## 5. Start Ansible and give it access to the Pi
 
-`ansible_password` is required on Pyro OS: `sudo` asks the `pi` user for its
-password, and the template uses this variable for it.
-
-**Group variables** the deploy refuses to run without: `api_dns`,
-`pyro_engine_git_ref`, `pyro_engine_docker_tag`, `CAM_USER`, `CAM_PWD`,
-`S3_ENDPOINT_URL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION` and
-`alloy_config`. The last five must be set even though this deploy does not use
-them. See `inventory/group_vars/` in pi-manager-example for where each one goes.
-
-## 5. Give Ansible access to the Pi
-
-Ansible connects as `pi` with the private key named in the template's `.env`.
-A freshly flashed Pi has no authorized key, so add the matching public key once:
+**SSH key.** Create a key pair for deployments and install it on the Pi. Run
+this from the folder that contains both repos:
 
 ```bash
-ssh-copy-id -i <path-to-key>.pub pi@<pi-ip>
+ssh-keygen -t ed25519 -f pi-manager-X/id_rsa -N ""
+ssh-copy-id -i pi-manager-X/id_rsa.pub pi@<pi-ip>
 ```
 
-`/home/pi` is stored on `/data`, so the key survives reboots and OS updates.
-
-## 6. Deploy the engine
-
-In `pi-manager-template`, create `.env` from `.env.template`:
+**Template settings.** In `pi-manager-template`, create a file named `.env`:
 
 ```bash
 REPO_PATH=../pi-manager-X
 VAULT_PASSWORD_FILE=../pi-manager-X/.vault_passwrd
 SSH_PRIVATE_KEY_FILE=../pi-manager-X/id_rsa
 
-SUPERADMIN_LOGIN=<api admin login>
-SUPERADMIN_PWD=<api admin password>
+SUPERADMIN_LOGIN=<alert API admin login>
+SUPERADMIN_PWD=<alert API admin password>
 ```
 
-Start the Ansible container (this opens a shell inside it):
+**Start the container.** This opens a shell where the next commands run:
 
 ```bash
+cd pi-manager-template
 make ansible-up
 ```
 
-From that shell, deploy this station only:
+**Passwords.** They are stored in encrypted files. Edit each one from the
+container shell:
 
 ```bash
-make deploy-one-engine SITE=my-station
+EDITOR=nano ansible-vault edit inventory/host_vars/<station>/vars.vault.yml
+EDITOR=nano ansible-vault edit inventory/group_vars/engine_servers/vars.vault.yml
 ```
 
-Use `deploy-one-engine-preprod` if the station is listed in
-`inventory/hosts_preprod`. Do not use `make deploy-all-engines` for a single
-station: it redeploys every engine of the inventory.
+* In the first file, set `ansible_password` to the password of the `pi` user.
+  Ansible needs it for `sudo`.
+* In the second file, set `CAM_USER` and `CAM_PWD` to the camera login.
 
-The deploy clones pyro-engine into `/home/pyro-engine`, pulls the images, writes
-`/home/engine/data/credentials.json` and `/home/engine/.env`, starts the
-containers and installs the nightly reboot cron. It does not reboot the Pi.
+These files are encrypted with the password in `pi-manager-X/.vault_passwrd`.
+The example ships a fake one: change it with `ansible-vault rekey <file>` on
+every `vars.vault.yml` before you store real secrets.
 
-When done, leave the shell and run `make ansible-stop` on the host.
+## 6. Deploy the engine
+
+From the container shell:
+
+```bash
+make deploy-one-engine SITE=<station>
+```
+
+Do not use `make deploy-all-engines` here: it redeploys every station of the
+inventory.
+
+The deploy downloads the engine, writes its configuration, starts the
+containers and installs the nightly reboot. It does not reboot the Pi.
+
+When it is done, type `exit`, then run `make ansible-stop`.
 
 ### Check the result
 
 On the Pi:
 
 ```bash
-docker ps
-docker logs --tail 50 engine
+sudo docker ps
+sudo docker logs --tail 50 engine
 ```
 
-Expected: `engine` and `pyro-camera-api` are up (plus `pyro-temporal-api` unless
-`temporal_enabled` is `false`), and the engine logs show frames being analysed.
+Expected: the containers `engine`, `pyro-camera-api` and `pyro-temporal-api`
+are up, and the engine logs show it is analysing images.
 
-Then check it survives a reboot:
+Reboot once to check that everything comes back by itself:
 
 ```bash
 sudo reboot
 ```
 
+Wait two minutes, reconnect with `ssh pi@<pi-ip>`, then:
+
 ```bash
-systemctl status pyro-engine.service --no-pager
-docker ps
-sudo crontab -l
+sudo docker ps
 ```
 
-Expected: the service is active, the containers are back without any action,
-and the "Restart Raspberry Pi" cron line is still there.
+## 7. Optional manual steps
 
-## 7. Manual steps not covered yet
+Do these once per station. They survive reboots and OS updates. If the Pi needs
+one of them to reach the internet, do it before step 6.
 
-`/etc`, `/home/pi` and `/home/engine` are writable and kept across reboots and
-OS updates, so everything below is done once per station.
+### VPN (OpenVPN client)
 
-### OpenVPN client
-
-Get the station's client file from whoever runs the VPN server, then on the Pi:
+Ask the VPN administrator for the station's `.ovpn` file and its passphrase.
+Copy the file to the Pi:
 
 ```bash
-sudo install -m 600 <station>.ovpn /etc/openvpn/client.conf
-echo "askpass /etc/openvpn/auth.txt" | sudo tee -a /etc/openvpn/client.conf
-sudo install -m 600 /dev/null /etc/openvpn/auth.txt
-sudo nano /etc/openvpn/auth.txt        # one line: the client password
-sudo systemctl enable --now openvpn@client
+scp <station>.ovpn pi@<pi-ip>:/home/pi/
+```
+
+On the Pi:
+
+```bash
+sudo install -m 600 /home/pi/<station>.ovpn /etc/openvpn/client/client.conf
+echo "askpass /etc/openvpn/client/auth.txt" | sudo tee -a /etc/openvpn/client/client.conf
+sudo install -m 600 /dev/null /etc/openvpn/client/auth.txt
+sudo vi /etc/openvpn/client/auth.txt
+```
+
+Write the passphrase on a single line, save, then start the VPN:
+
+```bash
+sudo systemctl enable --now openvpn-client@client
 ip -4 addr show dev tun0
 ```
 
-If the last `systemctl` command fails, list the unit names the image provides
-with `systemctl list-unit-files | grep -i openvpn`.
-
-### Stream registration on mediamtx
-
-Needed only to watch the live stream from the platform. From the Ansible
-container, with the station in the inventory:
-
-```bash
-make update-mediamtx-conf
-```
+The last command shows the VPN address of the Pi. If it shows nothing, read the
+error with `sudo journalctl -u openvpn-client@client -b --no-pager`.
 
 ### Wi-Fi
 
@@ -273,28 +264,47 @@ sudo nmcli con add type ethernet ifname eth0 con-name eth0-static \
 sudo reboot
 ```
 
-Then update `ansible_host` for the station in `pi-manager-X`.
+Then set `ansible_host` to the new address in `pi-manager-X`.
 
-### Not available on Pyro OS yet
+### Live stream on the platform
 
-* **Reverse SSH tunnel**: the template's role needs the OpenSSH client and
-  `ssh-keygen`; the image ships dropbear.
-* **Grafana Alloy**: the template installs a Debian package. Until there is a
-  recipe or a container for it, the station has no remote monitoring.
+The stream server must be told about the new station. This needs the real
+stream server in your inventory (group `mediamtx_server`). From the container
+shell:
 
-## 8. Update the OS later
+```bash
+make update-mediamtx-conf
+```
 
-Build a bundle (`bitbake pyronear-bundle-prod`), copy it to the Pi and install it:
+## 8. Update the OS
+
+Build the update file, called a bundle, in the build container:
+
+```bash
+bitbake pyronear-bundle-prod
+```
+
+Copy it to the Pi and install it, from the same folder as in step 1:
 
 ```bash
 scp pyronear-bundle-prod-pyronear-rpi5.raucb pi@<pi-ip>:/home/pi/
-ssh pi@<pi-ip> "sudo rauc install /home/pi/pyronear-bundle-prod-pyronear-rpi5.raucb && sudo reboot"
+ssh -t pi@<pi-ip> "sudo rauc install /home/pi/pyronear-bundle-prod-pyronear-rpi5.raucb && sudo reboot"
 ```
 
-After the reboot, `sudo rauc status` must show the other slot booted and marked
-`good`. The engine containers, their configuration and everything under `/data`
-are untouched by an OS update. If the new slot fails its health check, the Pi
-reboots by itself and falls back to the previous slot after three attempts.
+The Pi keeps two copies of the system, called slots A and B. The update is
+written to the slot that is not running, and the Pi restarts on it. After the
+reboot, check:
 
-The bundle must be signed with the same keys as the image running on the Pi:
-keep `credentials/rauc/` backed up.
+```bash
+sudo rauc status
+```
+
+Expected: the Pi booted from the other slot, and it shows `boot status: good`.
+
+Good to know:
+
+* The engine, its configuration and everything under `/data` are not touched.
+* If the new system fails its health check (storage, network service, Docker),
+  the Pi reboots by itself and goes back to the previous slot after three tries.
+* The bundle must be signed with the keys in `credentials/rauc/`. Keep that
+  folder backed up: without it, the Pi accepts no more updates.
