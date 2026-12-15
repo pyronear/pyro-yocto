@@ -7,6 +7,8 @@ This repository is the manual for building, flashing, provisioning, and updating
 * Provisioning the Raspberry Pi 5 with Ansible (network, credentials, Docker services)
 * Building and deploying RAUC OTA update bundles, and managing OS updates
 
+For the end-to-end procedure, from a blank SD card to a running engine deployed with pi-manager-template, see [docs/station-setup.md](docs/station-setup.md).
+
 ## ✅ Prerequisites
 
 ### Hardware
