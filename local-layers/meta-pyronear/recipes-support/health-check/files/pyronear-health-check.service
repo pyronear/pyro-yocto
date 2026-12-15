@@ -3,7 +3,9 @@ Description=PyroNear health check (gates RAUC mark-good)
 # rauc-mark-good.service Requires= and is After= boot-complete.target:
 # if this unit fails, the target fails and the slot is not marked good.
 Before=boot-complete.target
-After=data.mount docker.service NetworkManager.service
+# No After=docker.service: its unit has TimeoutStartSec=0, so a dockerd that
+# hangs while starting would keep this check queued forever. The script polls.
+After=data.mount NetworkManager.service
 Wants=docker.service NetworkManager.service
 
 [Service]

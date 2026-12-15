@@ -36,7 +36,9 @@ check_networkmanager() {
 }
 
 check_docker() {
-    docker info >/dev/null 2>&1 || { log "Docker daemon is not responding"; return 1; }
+    # Bounded: a daemon that accepts the connection but never answers must
+    # not block the script past the retry deadline.
+    timeout 20 docker info >/dev/null 2>&1 || { log "Docker daemon is not responding"; return 1; }
 }
 
 run_checks() {
