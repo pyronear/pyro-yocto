@@ -33,12 +33,6 @@ We will use the "Wrynose" version of Yocto. The whole Yocto/BitBake toolchain (i
 
 * Install Docker on your host machine: see the [official instructions](https://docs.docker.com/engine/install/).
 
-* Install bmaptool on your host machine. This one runs on the host, not in the container, since you will use it later to flash the microSD card directly from your PC:
-
-  ```bash
-  sudo apt install bmap-tools
-  ```
-
 * Start the container:
 
   ```bash
@@ -177,37 +171,17 @@ The build needs the tags: fetch them with `git fetch --tags` if your clone does 
 
 ## 💾 Flash the microSD card
 
-**This step runs on your host, not inside the container**: exit the container shell (or open a new terminal on your host) so that `bmaptool` has direct access to the microSD card device. The build outputs are visible either way, since the project's root folder is bind-mounted at the same path on the host and in the container.
+**This step runs on your host, not inside the container**: exit the container shell (or open a new terminal on your host) so that the flashing tool has direct access to the microSD card device. The build outputs are visible either way, since the project's root folder is bind-mounted at the same path on the host and in the container.
 
-* Insert the micro SD card into your computer.
-* Note down the path to your microSD card (e.g. /dev/sdb or /dev/mmcblk0) to avoid any write errors :
-
-  ```bash
-  lsblk
-  ```
-
-* Unmount the partitions on the microSD card.
 * Go to the deploy folder:
 
   ```bash
   cd bitbake-builds/pyro-wrynose-pyro-rpi5/build/tmp/deploy/images/pyronear-rpi5/
   ```
 
-* Run the following command (replace `/dev/location_microSD` with your microSD card device, e.g., `/dev/sdb` or `/dev/mmcblk0`):
+* Follow [Flash the SD card](docs/station-setup.md#1-flash-the-sd-card) in the station setup guide, for Linux or macOS. It covers the tool to use, finding and unmounting the card, and writing the image.
 
-  ```bash
-  # image prod
-  sudo bmaptool copy pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2 /dev/location_microSD
-
-  # image dev
-  sudo bmaptool copy pyronear-image-dev-pyronear-rpi5.rootfs.wic.bz2 /dev/location_microSD
-  ```
-
-* Run the command "sync" before removing your microSD card :
-
-  ```bash
-  sync
-  ```
+The guide uses the prod image. For the dev image, replace the file name in the command with `pyronear-image-dev-pyronear-rpi5.rootfs.wic.bz2`.
 
 **Now you can insert the micro-sd card into your Raspberry Pi 5 and turn it on.**
 
