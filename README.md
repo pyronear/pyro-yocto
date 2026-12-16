@@ -9,6 +9,8 @@ This repository is the manual for building, flashing, provisioning, and updating
 
 For the end-to-end procedure, from a blank SD card to a running engine deployed with pi-manager-template, see [docs/station-setup.md](docs/station-setup.md).
 
+For what was tested on a real board, and what is still open, see [docs/validation-1.0.1.md](docs/validation-1.0.1.md).
+
 ## ✅ Prerequisites
 
 ### Hardware
