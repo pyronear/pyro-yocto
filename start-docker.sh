@@ -21,8 +21,6 @@ GIT_COMMON_DIR=$(git -C "${PROJECT_PATH}" rev-parse --path-format=absolute --git
 echo "starting docker image ${IMAGE_NAME}..."
 docker run --rm -it \
     --user "$(id -u):$(id -g)" \
-    -v $(readlink -f $SSH_AUTH_SOCK):/ssh-agent -e SSH_AUTH_SOCK=/ssh-agent \
-    -v "${HOME}/.gitconfig:/etc/gitconfig" \
     -v "${PROJECT_PATH}:${PROJECT_PATH}" \
     -v "${GIT_COMMON_DIR}:${GIT_COMMON_DIR}" \
     -w "${PROJECT_PATH}" \
