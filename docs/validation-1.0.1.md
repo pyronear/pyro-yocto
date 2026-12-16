@@ -51,15 +51,20 @@ guide (`ansible_password`) was not exercised.
 | One broken slot | Rename `dockerd` on B and make B active | Pass: three failed boots of about 5 minutes each, then back on A |
 | Two broken slots | Mask Docker (shared `/etc`) | Pass: six reboots, then the reboots stop and the board stays reachable over SSH |
 
-### Engine deployment (flashed image, then candidate)
+### Engine deployment
 
-| Test | Result |
-|---|---|
-| `make deploy-one-engine` on the Yocto image, no change to the Ansible roles | Pass |
-| `make deploy-one-engine-preprod` with fake cameras ([pi-manager-template#133](https://github.com/pyronear/pi-manager-template/pull/133), not merged yet) | Pass |
-| Engine with two real cameras | Pass: 8 poses analysed every 30 s, images sent |
-| Engine with two fake cameras | Pass: smoke detected and confirmed by the temporal model, alerts sent to preprod |
-| Reboot with the engine deployed | Fail on the flashed image (see #41 below). Pass on the candidate and the release: five healthy containers, no restart, slot marked good |
+On the flashed image, the engine only ran after the ownership of
+`/home/engine/data` was fixed by hand (the fix that became #41).
+
+| Test | Image | Result |
+|---|---|---|
+| `make deploy-one-engine` on the Yocto image, no change to the Ansible roles | Flashed | Pass |
+| Engine with two real cameras | Flashed | Pass: 8 poses analysed every 30 s, images sent |
+| `make deploy-one-engine-preprod`, fake cameras started by a compose file written by hand | Flashed | Pass |
+| `make deploy-one-engine-preprod`, fake cameras started by the engine role ([pi-manager-template#133](https://github.com/pyronear/pi-manager-template/pull/133), not merged yet) | Candidate | Pass |
+| Engine with two fake cameras | Flashed, candidate, release | Pass: smoke detected and confirmed by the temporal model, alerts sent to preprod |
+| Reboot with the engine deployed | Flashed | Fail without the fix by hand: the engine restarts in a loop |
+| Reboot with the engine deployed | Candidate, release | Pass: five healthy containers, no restart, slot marked good |
 
 Steps 1 to 6 of [station-setup.md](station-setup.md) were run on the board.
 
