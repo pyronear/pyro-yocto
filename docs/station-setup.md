@@ -224,6 +224,23 @@ Wait two minutes, reconnect with `ssh pi@<pi-ip>`, then:
 sudo docker ps
 ```
 
+### Test without a real camera
+
+A test station can run fake cameras on the Pi itself. They replay images of a
+real smoke, so the engine sends alerts like on a real site. Use the preprod
+alert API for this, not the production one.
+
+This needs
+[pi-manager-template#133](https://github.com/pyronear/pi-manager-template/pull/133).
+Its README section explains the two things to add to
+`host_vars/<station>/vars.yml`: the fake cameras in `config_json`, and the
+`fake_cameras` list. The station `yocto-test` of `pi-manager-fr` is a working
+example. Then deploy with `make deploy-one-engine-preprod SITE=<station>`.
+
+Only containers on the host network work on the image today
+([#43](https://github.com/pyronear/pyro-yocto/issues/43)). The engine and the
+fake cameras use it, so they are not affected.
+
 ## 7. Optional manual steps
 
 Do these once per station. They survive reboots and OS updates. If the Pi needs
@@ -235,8 +252,10 @@ Ask the VPN administrator for the station's `.ovpn` file and its passphrase.
 Copy the file to the Pi:
 
 ```bash
-scp <station>.ovpn pi@<pi-ip>:/home/pi/
+scp -O <station>.ovpn pi@<pi-ip>:/home/pi/
 ```
+
+Keep `-O`, here and in step 8: without it, `scp` fails from some computers.
 
 On the Pi:
 
@@ -296,7 +315,7 @@ bitbake pyronear-bundle-prod
 Copy it to the Pi and install it, from the same folder as in step 1:
 
 ```bash
-scp pyronear-bundle-prod-pyronear-rpi5.raucb pi@<pi-ip>:/home/pi/
+scp -O pyronear-bundle-prod-pyronear-rpi5.raucb pi@<pi-ip>:/home/pi/
 ssh -t pi@<pi-ip> "sudo rauc install /home/pi/pyronear-bundle-prod-pyronear-rpi5.raucb && sudo reboot"
 ```
 
