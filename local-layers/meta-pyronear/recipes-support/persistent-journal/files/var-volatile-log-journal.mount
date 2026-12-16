@@ -1,0 +1,16 @@
+[Unit]
+Description=Keep the systemd journal on /data
+# /var/log is a symlink to the /var/volatile tmpfs, so the journal is lost on
+# every reboot. Bind /data/journal over it before journald flushes to disk.
+# systemd creates /data/journal when it is missing, so this also works on a
+# device that gets it through an OTA update.
+Before=systemd-journal-flush.service
+
+[Mount]
+What=/data/journal
+Where=/var/volatile/log/journal
+Type=none
+Options=bind
+
+[Install]
+WantedBy=local-fs.target
