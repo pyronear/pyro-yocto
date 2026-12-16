@@ -234,8 +234,17 @@ This needs
 [pi-manager-template#133](https://github.com/pyronear/pi-manager-template/pull/133).
 Its README section explains the two things to add to
 `host_vars/<station>/vars.yml`: the fake cameras in `config_json`, and the
-`fake_cameras` list. The station `yocto-test` of `pi-manager-fr` is a working
-example. Then deploy with `make deploy-one-engine-preprod SITE=<station>`.
+`fake_cameras` list.
+
+The station must also be in a preprod inventory, not in `inventory/hosts_prod`:
+
+* Create `inventory/hosts_preprod` with the same layout as `hosts_prod`, and
+  put the station in the groups `engine_servers` and `envpreprod`.
+* In `inventory/group_vars/envpreprod/vars.yml`, set `api_dns` to the preprod
+  alert API.
+
+The station `yocto-test` of `pi-manager-fr` is a working example of all this.
+Then deploy with `make deploy-one-engine-preprod SITE=<station>`.
 
 Only containers on the host network work on the image today
 ([#43](https://github.com/pyronear/pyro-yocto/issues/43)). The engine and the
