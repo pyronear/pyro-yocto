@@ -8,6 +8,9 @@ You do not need to build anything: each
 [release](https://github.com/pyronear/pyro-yocto/releases) carries the image
 and its update file. To build them yourself, see the [README](../README.md).
 
+For what was already tested on a board and the known limits, see
+[validation-1.0.1.md](validation-1.0.1.md).
+
 ## Before you start
 
 You need:
@@ -94,13 +97,18 @@ of what it installs.
 pi-manager-template holds the playbooks. Your stations and secrets live in a
 second, **private** repo, called `pi-manager-X` here.
 
-If your organisation already has such a repo, clone it and add your station to
-it, on a branch, under a name no other station uses. Otherwise, clone the
-template, then start `pi-manager-X` as a copy of
-[pi-manager-example](https://github.com/pyronear/pi-manager-example), next to it:
+Clone the template:
 
 ```bash
 git clone https://github.com/pyronear/pi-manager-template.git
+```
+
+If your organisation already has a `pi-manager-X` repo, clone it next to the
+template and add your station to it, on a branch, under a name no other station
+uses. Otherwise, start `pi-manager-X` as a copy of
+[pi-manager-example](https://github.com/pyronear/pi-manager-example):
+
+```bash
 git clone https://github.com/pyronear/pi-manager-example.git pi-manager-X
 ```
 
