@@ -22,7 +22,7 @@ USERADD_PACKAGES = "${PN}"
 
 # SHA-512 password hash
 # Example generated with: openssl passwd -6 xxxxxxx
-PASSWD = "\$6\$L6/DzLx2WAnQNk91\$43TLlF5Is.bmmgH/g9LqcgtTFpfE4sLWDPlh4.5WqVvwKCSwwhMus21OuZnz4vAZVta/YAPIamKtyC9i9fMMx/"
+PASSWD = "\$6\$yc0cjg1oWuUiDrxm\$FprDfBYgXGudGWOqn/djTpFWzRjhYzE2jZFh3uKJvgrD2i1TmPf6y1F0dSV0VkR3lmOXJPbctA6xZZDjOfGE0/"
 
 USERADD_PARAM:${PN} = "-p '${PASSWD}' -m -G sudo pi"
 
