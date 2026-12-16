@@ -27,6 +27,7 @@ CORE_IMAGE_BASE_INSTALL = "packagegroup-core-boot packagegroup-base"
 # =========================================================================
 IMAGE_INSTALL += " \
     expand-data \
+    persistent-journal \
 "
 
 # Network configuration
