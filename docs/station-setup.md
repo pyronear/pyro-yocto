@@ -4,32 +4,38 @@ How to go from a blank SD card to a Raspberry Pi 5 running the Pyro-Engine
 containers, deployed with
 [pi-manager-template](https://github.com/pyronear/pi-manager-template).
 
-The image must already be built: see the [README](../README.md).
+You do not need to build anything: each
+[release](https://github.com/pyronear/pyro-yocto/releases) carries the image
+and its update file. To build them yourself, see the [README](../README.md).
 
 ## Before you start
 
 You need:
 
 * A Raspberry Pi 5, a microSD card (4 GB minimum) and an Ethernet cable.
-* The built image, `pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2`.
+* The image, `pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2`, and its
+  `.wic.bmap` file, in the same folder. Download both from the release, or
+  take them from your build.
 * The password of the `pi` user. Ask the person who built the image.
+* `bmaptool` and Docker on your computer.
 * Internet access from the Pi, to reach GitHub, Docker Hub and the alert API.
 * An admin login on the alert API.
 * At least one camera reachable from the Pi.
 
 ## 1. Flash the SD card
 
-Run this on the build host, outside the build container. Find the SD card
-device first (for example `/dev/sdb`) and unmount its partitions:
+Find the SD card device first (for example `/dev/sdb`) and unmount its
+partitions:
 
 ```bash
 lsblk
 ```
 
-Then write the image:
+Then write the image, from the folder that holds it. For an image you built,
+that is `bitbake-builds/pyro-wrynose-pyro-rpi5/build/tmp/deploy/images/pyronear-rpi5/`
+on the build host, outside the build container.
 
 ```bash
-cd bitbake-builds/pyro-wrynose-pyro-rpi5/build/tmp/deploy/images/pyronear-rpi5/
 sudo bmaptool copy pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2 /dev/<sd-card>
 sync
 ```
@@ -64,7 +70,7 @@ sudo rauc status
 
 Expected:
 
-* `VERSION_ID` is the version you built, and `BUILD_ID` its git commit.
+* `VERSION_ID` is the version of the image, and `BUILD_ID` its git commit.
 * `/data` takes the rest of the card (the system itself uses about 3 GB).
 * No failed unit.
 * The booted slot shows `boot status: good`.
@@ -88,7 +94,9 @@ of what it installs.
 pi-manager-template holds the playbooks. Your stations and secrets live in a
 second, **private** repo, called `pi-manager-X` here.
 
-Clone the template, then start `pi-manager-X` as a copy of
+If your organisation already has such a repo, clone it and add your station to
+it, on a branch, under a name no other station uses. Otherwise, clone the
+template, then start `pi-manager-X` as a copy of
 [pi-manager-example](https://github.com/pyronear/pi-manager-example), next to it:
 
 ```bash
@@ -206,11 +214,12 @@ On the Pi:
 
 ```bash
 sudo docker ps
-sudo docker logs --tail 50 engine
+sudo journalctl -u pyro-engine -n 50 --no-pager
 ```
 
 Expected: the containers `engine`, `pyro-camera-api` and `pyro-temporal-api`
-are up, and the engine logs show it is analysing images.
+are healthy, and the log shows `Inference round` lines. Prefer this log to
+`docker logs engine`, which can stop early after a power cut.
 
 Reboot once to check that everything comes back by itself:
 
@@ -315,13 +324,14 @@ make update-mediamtx-conf
 
 ## 8. Update the OS
 
-Build the update file, called a bundle, in the build container:
+The update file, called a bundle, is `pyronear-bundle-prod-pyronear-rpi5.raucb`.
+Download it from the release, or build it in the build container:
 
 ```bash
 bitbake pyronear-bundle-prod
 ```
 
-Copy it to the Pi and install it, from the same folder as in step 1:
+Copy it to the Pi and install it, from the folder that holds it:
 
 ```bash
 scp -O pyronear-bundle-prod-pyronear-rpi5.raucb pi@<pi-ip>:/home/pi/
