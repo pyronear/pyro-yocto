@@ -50,9 +50,16 @@ run_checks() {
     return $rc
 }
 
-elapsed=0
+# Real elapsed time, from the monotonic clock: a check that hangs until its own
+# timeout must count too, or the service is killed (TimeoutStartSec) before the
+# deadline and the station never reboots.
+now() {
+    cut -d. -f1 /proc/uptime
+}
+
+start=$(now)
 while ! run_checks; do
-    if [ "$elapsed" -ge "$HEALTH_TIMEOUT" ]; then
+    if [ $(($(now) - start)) -ge "$HEALTH_TIMEOUT" ]; then
         log "checks still failing after ${HEALTH_TIMEOUT}s, slot will not be marked good"
 
         reboots=$(cat "$REBOOT_COUNTER" 2>/dev/null || echo 0)
@@ -66,7 +73,6 @@ while ! run_checks; do
         exit 1
     fi
     sleep "$RETRY_DELAY"
-    elapsed=$((elapsed + RETRY_DELAY))
 done
 
 rm -f "$REBOOT_COUNTER"
