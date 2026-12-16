@@ -172,10 +172,17 @@ EDITOR=nano ansible-vault edit inventory/group_vars/engine_servers/vars.vault.ym
 * In the first file, set `ansible_password` to the password of the `pi` user.
   Ansible needs it for `sudo`.
 * In the second file, set `CAM_USER` and `CAM_PWD` to the camera login.
+* The first file of the example also has `CAM_USER` and `CAM_PWD`. They win
+  over the second file: set them too, or delete them.
 
 These files are encrypted with the password in `pi-manager-X/.vault_passwrd`.
-The example ships a fake one: change it with `ansible-vault rekey <file>` on
-every `vars.vault.yml` before you store real secrets.
+The example ships a fake one. Change it before you store real secrets:
+
+1. Run `ansible-vault rekey <file>` on every `vars.vault.yml`, with the same
+   new password.
+2. Write the new password in `pi-manager-X/.vault_passwrd`.
+3. Leave the container, then run `make ansible-stop` and `make ansible-up`:
+   the container reads the password file only when it starts.
 
 ## 6. Deploy the engine
 
