@@ -40,6 +40,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # The OS version comes from git describe: it needs tags and history.
+          fetch-depth: 0
+
+      # The checkout may belong to another user than the container's one, and
+      # git then refuses to read it.
+      - name: Trust the checkout inside the container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Provision RAUC credentials
         env:
