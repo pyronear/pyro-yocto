@@ -57,9 +57,10 @@ jobs:
         run: bitbake-setup init --non-interactive --setup-dir-name $BUILD_ENV pyro-wrynose.conf.json
 
       # Single step: the environment set by init-build-env is lost between steps.
-      - name: Build the image and bundle
+      - name: Enable fragments and build the image and bundle
         run: |
           . ./bitbake-builds/${BUILD_ENV}/build/init-build-env
+          bitbake-config-build enable-fragment meta-pyronear/rm-work
           bitbake pyronear-image-${IMAGE_TYPE}
           bitbake pyronear-bundle-${IMAGE_TYPE}
 
