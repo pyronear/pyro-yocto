@@ -26,7 +26,7 @@ jobs:
       IMAGE_TYPE: ${{ inputs.image_type || 'prod' }}
       # env entries cannot reference each other, so DEPLOY_DIR is spelled out.
       BUILD_ENV: pyro-wrynose-pyro-rpi5
-      MACHINE: pyronear-rpi5
+      YOCTO_MACHINE: pyronear-rpi5
       DEPLOY_DIR: ./bitbake-builds/pyro-wrynose-pyro-rpi5/build/tmp/deploy/images/pyronear-rpi5
     # Tags are signed with the prod keys (cred-prod environment, needs an
     # approval), anything else with the dev keys from the repository secrets.
@@ -69,7 +69,7 @@ jobs:
         with:
           name: rpi5-images-${{ env.IMAGE_TYPE }}-${{ github.sha }}
           path: |
-            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.MACHINE }}.rootfs.wic.bz2
-            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.MACHINE }}.rootfs.wic.bmap
-            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.MACHINE }}.rootfs.manifest
-            ${{ env.DEPLOY_DIR }}/pyronear-bundle-${{ env.IMAGE_TYPE }}-${{ env.MACHINE }}.raucb
+            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.rootfs.wic.bz2
+            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.rootfs.wic.bmap
+            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.rootfs.manifest
+            ${{ env.DEPLOY_DIR }}/pyronear-bundle-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.raucb
