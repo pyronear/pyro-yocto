@@ -176,6 +176,39 @@ The OS version comes from git, so every image and bundle can be traced back to a
 
 The build needs the tags: fetch them with `git fetch --tags` if your clone does not have them.
 
+## 🔁 Build with GitHub Actions
+
+The images and bundles can also be built on GitHub, without a local Yocto setup. There are two workflows in `.github/workflows`:
+
+| Workflow | File | Purpose |
+| --- | --- | --- |
+| Build Yocto Environment Docker image | `docker-image.yml` | Publishes the build container to `ghcr.io/<owner>/<repo>:latest` |
+| Build Yocto images and RAUC bundles | `build.yml` | Builds the image and the RAUC bundle inside this container |
+
+### First setup of a repository or fork
+
+* Add the three RAUC files described in [Keys generation](#-keys-generation) as repository secrets (**Settings > Secrets and variables > Actions**). Use development keys here:
+
+  | Secret | File |
+  | --- | --- |
+  | `RAUC_CA_CERT_PEM` | `rauc-ca.cert.pem` |
+  | `RAUC_CERT_PEM` | `rauc.cert.pem` |
+  | `RAUC_KEY_PEM` | `rauc.key.pem` |
+
+* For releases, create an environment named `cred-prod` (**Settings > Environments**) with a required reviewer, and add the same three secrets to it with the production keys.
+* Run **Build Yocto Environment Docker image** once. Run it again only when `support/docker/dockerfile` changes.
+
+### Start a build
+
+* **Manually**: in the **Actions** tab, select **Build Yocto images and RAUC bundles**, click **Run workflow**, then choose the branch and the image variant (`dev` or `prod`). The result is signed with the development keys.
+* **With a tag**: pushing a tag (see [Versioning](#versioning)) builds the `prod` variant, signed with the production keys once a reviewer approves the run.
+
+GitHub only shows the **Run workflow** button when the workflow file is on the default branch. The branch to build must contain it too.
+
+A full build takes more than two hours. The image (`.wic.bz2` and `.wic.bmap`), the manifest and the bundle (`.raucb`) are then available in the **Artifacts** section of the run.
+
+**A device only accepts bundles signed by the CA built into its image**: a bundle signed with the development keys cannot update a device running a release.
+
 ## 💾 Flash the microSD card
 
 **This step runs on your host, not inside the container**: exit the container shell (or open a new terminal on your host) so that `bmaptool` has direct access to the microSD card device. The build outputs are visible either way, since the project's root folder is bind-mounted at the same path on the host and in the container.
