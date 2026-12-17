@@ -1,0 +1,74 @@
+name: Build Yocto images and RAUC bundles
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_type:
+        description: "Yocto image variant to target"
+        required: false
+        default: prod
+        type: choice
+        options:
+          - dev
+          - prod
+  push:
+    tags:
+      - '*'
+
+jobs:
+  build-images:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      # Tag pushes have no inputs: default to prod.
+      IMAGE_TYPE: ${{ inputs.image_type || 'prod' }}
+      # env entries cannot reference each other, so DEPLOY_DIR is spelled out.
+      BUILD_ENV: pyro-wrynose-pyro-rpi5
+      MACHINE: pyronear-rpi5
+      DEPLOY_DIR: ./bitbake-builds/pyro-wrynose-pyro-rpi5/build/tmp/deploy/images/pyronear-rpi5
+    # Tags are signed with the prod keys (cred-prod environment, needs an
+    # approval), anything else with the dev keys from the repository secrets.
+    environment: ${{ github.ref_type == 'tag' && 'cred-prod' || '' }}
+    # Published by docker-image.yml. The env context is not available here.
+    container:
+      image: ghcr.io/${{ github.repository }}:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Provision RAUC credentials
+        env:
+          RAUC_CA_CERT: ${{ secrets.RAUC_CA_CERT_PEM }}
+          RAUC_CERT: ${{ secrets.RAUC_CERT_PEM }}
+          RAUC_KEY: ${{ secrets.RAUC_KEY_PEM }}
+        run: |
+          mkdir -p credentials/rauc
+          printf '%s' "$RAUC_CA_CERT" > credentials/rauc/rauc-ca.cert.pem
+          printf '%s' "$RAUC_CERT" > credentials/rauc/rauc.cert.pem
+          printf '%s' "$RAUC_KEY" > credentials/rauc/rauc.key.pem
+          chmod 600 credentials/rauc/rauc.key.pem
+
+      - name: Setup Yocto build environment
+        run: bitbake-setup init --non-interactive --setup-dir-name $BUILD_ENV pyro-wrynose.conf.json
+
+      # Single step: the environment set by init-build-env is lost between steps.
+      - name: Build the image and bundle
+        run: |
+          . ./bitbake-builds/${BUILD_ENV}/build/init-build-env
+          bitbake pyronear-image-${IMAGE_TYPE}
+          bitbake pyronear-bundle-${IMAGE_TYPE}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: rpi5-images-${{ env.IMAGE_TYPE }}-${{ github.sha }}
+          path: |
+            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.MACHINE }}.rootfs.wic.bz2
+            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.MACHINE }}.rootfs.wic.bmap
+            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.MACHINE }}.rootfs.manifest
+            ${{ env.DEPLOY_DIR }}/pyronear-bundle-${{ env.IMAGE_TYPE }}-${{ env.MACHINE }}.raucb
