@@ -79,7 +79,7 @@ Initializing a setup directory in
 Continue? (y/N): y
 ```
 
-This initialization only needs to be done once. For every subsequent session, you only need to source the build environment, as shown in the next section.
+**This initialization only needs to be done once. For every subsequent session, you only need to source the build environment, as shown in [Build the pyronear-image](#build-the-pyronear-image).**
 
 ### 🔑 Keys generation
 
