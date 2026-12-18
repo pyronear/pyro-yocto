@@ -74,7 +74,8 @@
                 ],
                 "oe-fragments": [
                     "distro/pyronear-os",
-                    "machine/pyronear-rpi5"
+                    "machine/pyronear-rpi5",
+                    "meta-pyronear/git-https-premirrors"
                 ]
             }
         ]

@@ -542,3 +542,9 @@ It is then recommended to restart the Raspberry Pi 5 in order to boot on the pre
 ```bash
 reboot
 ```
+
+## 🧯 Troubleshooting
+
+### Git fetch blocked
+
+Some recipes fetch over plain `git://` (port 9418), which is blocked on many company/ISP networks. To avoid this, the `git-https-premirrors` fragment, enabled by default in `pyro-wrynose.conf.json`, fetches every `git://` source over `https://` instead.
