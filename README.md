@@ -556,3 +556,19 @@ It is then recommended to restart the Raspberry Pi 5 in order to boot on the pre
 ```bash
 reboot
 ```
+
+## 🧯 Troubleshooting
+
+### No console on the UART
+
+This is the expected behavior: the serial console is disabled by default (`PYRONEAR_DEBUG_UART = "none"`). To get one on a development board, set `PYRONEAR_DEBUG_UART` in `conf/local.conf` and reflash the SD card, as explained in the [UART](#-uart) section.
+
+### A login prompt is still available on J16 or GPIO14/15
+
+The board was probably updated with a RAUC bundle rather than reflashed. The kernel `console=` parameter lives in `cmdline.txt` on the boot partition, which bundles do not update. Check with `cat /proc/cmdline`: if it contains `ttyAMA`, reflash the SD card with an image built with `PYRONEAR_DEBUG_UART = "none"`.
+
+### Build fails with "RPI_USE_U_BOOT requires to enable the UART in config.txt"
+
+`ENABLE_UART = "0"` was set. U-Boot needs `enable_uart=1` on the Raspberry Pi 5, and meta-raspberrypi refuses this combination. Keep `ENABLE_UART = "1"`: it does not open a console by itself, the console is controlled by `PYRONEAR_DEBUG_UART` only.
+
+After a U-Boot or meta-raspberrypi update, check whether this requirement still holds (see the TODO in `pyronear-rpi5.conf`). If it no longer does, `ENABLE_UART` can be set to `"0"` when no debug UART is requested, to disable the UART at firmware level as well.
