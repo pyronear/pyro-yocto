@@ -7,7 +7,7 @@ env:
   IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
-  build-image:
+  build-docker-image:
     runs-on: ubuntu-latest
     permissions:
       contents: read
