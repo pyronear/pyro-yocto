@@ -79,7 +79,7 @@ Initializing a setup directory in
 Continue? (y/N): y
 ```
 
-This initialization only needs to be done once. For every subsequent session, you only need to source the build environment, as shown in the next section.
+**This initialization only needs to be done once. For every subsequent session, you only need to source the build environment, as shown in [Build the pyronear-image](#build-the-pyronear-image).**
 
 ### 🔑 Keys generation
 
@@ -542,3 +542,47 @@ It is then recommended to restart the Raspberry Pi 5 in order to boot on the pre
 ```bash
 reboot
 ```
+
+## 🧯 Troubleshooting
+
+### Git fetch blocked
+
+Some recipes fetch over plain `git://` (port 9418), which is blocked on many company/ISP networks. To avoid this, the `git-https-premirrors` fragment, enabled by default in `pyro-wrynose.conf.json`, fetches every `git://` source over `https://` instead.
+
+### DNS failures that look like mirror 404s
+
+Symptom: fetches fail with `Temporary failure in name resolution` on hosts such as `api.github.com`, `downloads.yoctoproject.org` or `mirrors.edge.kernel.org`. BitBake then falls back to its mirrors, which answer 404, and the final error only mentions the 404.
+
+Cause: the container uses the host resolver (often the ISP box), which may not keep up with the parallel fetches of a build.
+
+Workaround: in your local copy of `start-docker.sh`, add public DNS servers to the `docker run` command, then restart the container:
+
+```bash
+docker run --rm -it \
+    --dns 1.1.1.1 --dns 8.8.8.8 \
+    ...
+```
+
+Do not commit this change: some networks block outbound DNS, and the build would then fail for everyone on them.
+
+### Build interrupted mid-way
+
+Symptom: a Docker daemon restart (for example during a system upgrade), a power loss or a killed build stops the build. Relaunching it resumes from where it stopped, but it may fail on a recipe with an error that no change explains, such as an `undefined reference` link error.
+
+Cause: the interruption left partly written files in the recipe's work directory.
+
+Fix:
+
+1. Start the Docker container with `./start-docker.sh`, source the build environment and build the image again (see [Build the pyronear-image](#build-the-pyronear-image)). If it fails, the error names the broken recipe, in any task: `Task (.../<recipe>_<version>.bb:do_<task>) failed`.
+2. Clean that recipe, then build again, either the recipe alone or the whole image:
+
+   ```bash
+   bitbake -c clean <recipe>
+   bitbake <recipe>              # or the whole image: bitbake pyronear-image-prod
+   ```
+
+3. If the recipe still fails, clean its shared state too, so that it is rebuilt from scratch, then build again:
+
+   ```bash
+   bitbake -c cleansstate <recipe>
+   ```
