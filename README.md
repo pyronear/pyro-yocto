@@ -213,7 +213,7 @@ The build needs the tags: fetch them with `git fetch --tags` if your clone does 
 
 **If you used prod mode during image creation, you will need to log in with the "pi" user. Information about the default password and how to change it is available in the [Pi user login and password](#️-pi-user-login-and-password) section.**
 
-**You can connect to the Raspberry Pi 5 via SSH or via the UART to finish configuring the system. To do this, please follow the steps in the [Debug connection](#-debug-connection) section.**
+**You can connect to the Raspberry Pi 5 via SSH to finish configuring the system. To do this, please follow the steps in the [Debug connection](#-debug-connection) section.**
 
 ## 🔌 Debug connection
 
@@ -221,7 +221,12 @@ You need access to your Raspberry Pi 5 to finish configuring it. For the first c
 
 ### UART
 
-Connect your Raspberry Pi 5 to your PC using a USB-to-TTL (3.3V) adapter. This gives you access to the debug console without a screen or a network connection, and is the way to retrieve the Ethernet IP address when the target is configured for DHCP (see SSH below).
+> [!WARNING]
+> **The serial console is disabled by default.** With the default build, no UART gives access to the board: neither the J16 debug connector nor GPIO14/15 shows a login prompt or the kernel logs. This is the configuration to use for every device deployed in the field, so that nobody with physical access to the board can log in through a debug connector.
+>
+> The UART is a **development tool only**, mainly to debug a boot that fails (U-Boot, RAUC slot selection, kernel, systemd) or a board that is not reachable over the network. To use it, rebuild the image with `PYRONEAR_DEBUG_UART` set, as explained in the [UART](#-uart) section of the target configuration, and **never deploy that image in the field**.
+
+Once the image is built with a debug UART, connect your Raspberry Pi 5 to your PC using a USB-to-TTL (3.3V) adapter, on the J16 debug connector or on GPIO14/15 depending on the value chosen. This gives you access to the debug console without a screen or a network connection.
 
 * Open a serial terminal on your PC (e.g. Minicom, Screen or PuTTY) set to a baud rate of 115,200.
 
@@ -252,7 +257,7 @@ The target ships with two possible Ethernet configurations:
   ssh your-user@10.0.0.10
   ```
 
-* **DHCP** : connect via UART (see above) and run `ip a` to retrieve the IP address assigned by your DHCP server, then SSH to it.
+* **DHCP** : retrieve the IP address assigned to the board from your DHCP server (e.g. the router's list of DHCP leases), then SSH to it. With an image built with a debug UART, you can also connect via UART (see above) and run `ip a`.
 
 **For the future** if you want to connect the raspberry pi in wifi, you can refer to the [Network configuration](#-network-configuration) section.
 
@@ -495,22 +500,31 @@ The configuration of the pi user is done :
 
 ### 📟 UART
 
-In the machine configuration file "```pyronear-rpi5.conf```", you can choose the serial port to use for debugging:
+**By default, the serial console is disabled on both debug connectors (J16 and GPIO14/15).** Images for devices deployed in the field must always be built this way: a serial console gives a login prompt to anyone with physical access to the board.
+
+The serial console is meant for **development only**: debugging a boot that fails (U-Boot, RAUC slot selection, kernel, systemd), or a board that cannot be reached over the network. It is controlled by the `PYRONEAR_DEBUG_UART` variable, defined in "```pyronear-rpi5.conf```":
+
+| Value | Connector | What you get |
+| --- | --- | --- |
+| `none` (default) | none | No kernel console and no login prompt on any UART. **Use it for every field device.** |
+| `j16` | J16 debug connector (uart10, `ttyAMA10`) | U-Boot and kernel boot logs, then a login prompt. The best choice to debug a boot that fails. |
+| `gpio` | GPIO14/15 (RP1 uart0, `ttyAMA0`) | Kernel boot logs and a login prompt only: RP1 is only reachable once Linux brings up its PCIe link, so U-Boot stays silent there. Use it if you do not have the adapter cable for the J16 connector. |
+
+To enable it, do not edit `pyronear-rpi5.conf`: set the variable in the `conf/local.conf` file of your build directory (e.g. `bitbake-builds/pyro-wrynose-pyro-rpi5/build/conf/local.conf`), then rebuild the image:
 
 ```file
-# Enable serial port for debugging and communication
-# Choice of console UART:
-# - ENABLE_UART_UART0 = "1" : console on GPIO14/15 (RP1 uart0, via the uart0-pi5 overlay).
-#   RP1 is only reachable once Linux brings up it PCIe link,
-#   so U-Boot itself stays silent on this uart, only the kernel console works there.
-# - ENABLE_UART_UART0 = "0": console on the J16 debug connector (uart10, SoC-native, always available).
-#   Both U-Boot's and the kernel's boot logs become visible there.
+PYRONEAR_DEBUG_UART = "j16"
 ```
 
-* If you want to have U-boot debugging, you must set ```ENABLE_UART_UART0 = "0"```.
+Remove the line (or set it back to `"none"`) before building an image or a RAUC bundle for a field device.
 
-* If you don't have the adapter cable for the J16 port, use the GPIO ports (14/15) by setting ```ENABLE_UART_UART0 = "1"```.
-  However, note that the kernel console will be available, but not U-Boot.
+Notes:
+
+* The setting is part of the machine configuration (it writes `cmdline.txt` and `config.txt` on the boot partition, and the systemd units of the rootfs), so it applies to both `pyronear-image-dev` and `pyronear-image-prod`. Enabling it does not make an image a dev image, and the dev image does not enable it.
+* A RAUC bundle only updates the rootfs, not the boot partition. To enable or disable the console on a board, reflash the SD card rather than installing a bundle.
+* `ENABLE_UART = "1"` stays set in any case: U-Boot needs `enable_uart=1` in `config.txt` to run, but it does not open a console by itself.
+* Even with `none`, U-Boot still prints its own boot messages on J16 (output only, no login and no interactive prompt, since `CONFIG_BOOTDELAY=-2`).
+* To check a board, run `cat /proc/cmdline` (expected: `console=tty1`, no `ttyAMA`) and `systemctl list-units 'serial-getty@*'` (expected: no unit).
 
 ### 📡 Network configuration
 
