@@ -49,6 +49,11 @@ jobs:
       - name: Trust the checkout inside the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      # Name the artifact after the OS version: same command as
+      # PYRONEAR_VERSION in meta-pyronear/conf/layer.conf.
+      - name: Compute the OS version
+        run: echo "OS_VERSION=$(git describe --tags --always --dirty | sed 's/^v//')" >> "$GITHUB_ENV"
+
       - name: Provision RAUC credentials
         env:
           RAUC_CA_CERT: ${{ secrets.RAUC_CA_CERT_PEM }}
@@ -75,7 +80,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: rpi5-images-${{ env.IMAGE_TYPE }}-${{ github.sha }}
+          name: rpi5-images-${{ env.IMAGE_TYPE }}-${{ env.OS_VERSION }}
           path: |
             ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.rootfs.wic.bz2
             ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.rootfs.wic.bmap
