@@ -523,7 +523,8 @@ Notes:
 * The setting is part of the machine configuration (it writes `cmdline.txt` and `config.txt` on the boot partition, and the systemd units of the rootfs), so it applies to both `pyronear-image-dev` and `pyronear-image-prod`. Enabling it does not make an image a dev image, and the dev image does not enable it.
 * A RAUC bundle only updates the rootfs, not the boot partition. To enable or disable the console on a board, reflash the SD card rather than installing a bundle.
 * `ENABLE_UART = "1"` stays set in any case: U-Boot needs `enable_uart=1` in `config.txt` to run, but it does not open a console by itself.
-* Even with `none`, U-Boot still prints its own boot messages on J16 (output only, no login and no interactive prompt, since `CONFIG_BOOTDELAY=-2`).
+* With `none`, U-Boot is silent and reads no input on its console (`CONFIG_SILENT_CONSOLE`, `stdin=nulldev`). If the kernel fails to boot, U-Boot resets the board instead of showing its prompt, so that RAUC falls back to the other slot.
+* Even with `none`, the Raspberry Pi 5 firmware still prints logs on J16 at every boot, before U-Boot starts: the EEPROM bootloader, the VideoCore firmware (`MESS:` lines) and the ARM Trusted Firmware (`NOTICE: BL31`). These logs do not come from the Yocto image and do not accept any input.
 * To check a board, run `cat /proc/cmdline` (expected: `console=tty1`, no `ttyAMA`) and `systemctl list-units 'serial-getty@*'` (expected: no unit).
 
 ### 📡 Network configuration
