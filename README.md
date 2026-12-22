@@ -172,6 +172,7 @@ The OS version comes from git, so every image and bundle can be traced back to a
 * On the tag, the version is `1.2.0`. Three commits later it is `1.2.0-3-gabc1234`. Uncommitted changes add `-dirty`. Without any tag, it is the short commit.
 * On a device, read it with `cat /etc/os-release`: `VERSION_ID` is the version and `BUILD_ID` is the commit.
 * For a bundle, `rauc info <bundle>.raucb` shows the same version.
+* The files in `deploy/images` carry it too, for example `pyronear-bundle-dev-pyronear-rpi5-1.2.0-3-gabc1234.raucb`. The names without a version, such as `pyronear-bundle-dev-pyronear-rpi5.raucb`, are links to the latest build.
 
 The build needs the tags: fetch them with `git fetch --tags` if your clone does not have them.
 
