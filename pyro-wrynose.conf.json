@@ -4,35 +4,35 @@
         "bitbake": {
             "git-remote": {
                 "uri": "https://git.openembedded.org/bitbake",
-                "rev": "yocto-6.0.2"
+                "rev": "yocto-6.0.5"
             },
             "path": "bitbake"
         },
         "openembedded-core": {
             "git-remote": {
                 "uri": "https://git.openembedded.org/openembedded-core",
-                "rev": "yocto-6.0.2"
+                "rev": "yocto-6.0.5"
             },
             "path": "openembedded-core"
         },
         "meta-yocto": {
             "git-remote": {
                 "uri": "https://git.yoctoproject.org/meta-yocto",
-                "rev": "yocto-6.0.2"
+                "rev": "yocto-6.0.5"
             },
             "path": "meta-yocto"
         },
         "meta-openembedded": {
             "git-remote": {
                 "uri": "https://git.openembedded.org/meta-openembedded",
-                "rev": "6bf0d8ad57b33950bab4c7f6c037e1ccb6f6e2eb"
+                "rev": "e720cf76b3437f106682805e21e9dfcd0558d6ea"
             },
             "path": "meta-openembedded"
         },
         "meta-raspberrypi": {
             "git-remote": {
                 "uri": "https://git.yoctoproject.org/meta-raspberrypi",
-                "rev": "f62c67921474370829d24a4fa01ef88543f3906b"
+                "rev": "809418d583e39c6747c3c81f9d2f2c26aa78930c"
             },
             "path": "meta-raspberrypi"
         },
@@ -46,7 +46,7 @@
         "meta-virtualization": {
             "git-remote": {
                 "uri": "https://git.yoctoproject.org/meta-virtualization",
-                "rev": "aab9c1a0dd6b48776c9f372a32c32486c560b9c9"
+                "rev": "1ee467f53b170aa6a86283942c31885af15c3bb6"
             },
             "path": "meta-virtualization"
         }
