@@ -294,7 +294,7 @@ Updates are installed on the inactive slot while the active slot runs. Upon rebo
 The OS update process consists of two steps:
 
 * Build the RAUC bundle
-* Manual update or using Ansible
+* Manual update
 
 #### **Build RAUC bundle image :**
 
@@ -403,20 +403,6 @@ To finish, you just need to restart the Raspberry Pi 5 in order to boot on the n
   o [rootfs.0] (/dev/disk/by-partlabel/rootfsA, ext4, inactive)
       bootname: A
       boot status: good
-  ```
-
-#### **Using Ansible :**
-
-For the update process using Ansible, you will need the previously presented github repo : [pi-manager-template](https://github.com/pyronear/pi-manager-template)
-
-* Copy the bundle image file (`.raucb`) in the folder `bundles` of `pi-manager-example` (**sister repo**) by renaming it to "`pyronear-bundle-rpi5.raucb`"
-
-* Start the docker as explained in the [station setup guide](docs/station-setup.md)
-
-* Run the update command:
-
-  ```bash
-  make update-os
   ```
 
 ### Boot verification
