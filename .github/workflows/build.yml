@@ -50,11 +50,6 @@ jobs:
       - name: Trust the checkout inside the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      # Name the artifact after the OS version: same command as
-      # PYRONEAR_VERSION in meta-pyronear/conf/layer.conf.
-      - name: Compute the OS version
-        run: echo "OS_VERSION=$(git describe --tags --always --dirty | sed 's/^v//')" >> "$GITHUB_ENV"
-
       # The prod and dev keys have different secret names, so a missing prod
       # secret cannot fall back on a dev one: an empty secret stops the build.
       - name: Provision RAUC credentials
@@ -93,13 +88,19 @@ jobs:
           bitbake-config-build enable-fragment meta-pyronear/rm-work
           bitbake pyronear-image-${IMAGE_TYPE}
           bitbake pyronear-bundle-${IMAGE_TYPE}
+          # The version bitbake named the files with, for the upload step.
+          OS_VERSION=$(bitbake-getvar --quiet --value DISTRO_VERSION)
+          [ -n "$OS_VERSION" ]
+          echo "OS_VERSION=$OS_VERSION" >> "$GITHUB_ENV"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: rpi5-images-${{ env.IMAGE_TYPE }}-${{ env.OS_VERSION }}
+          # The versioned files, not the links without a version.
           path: |
-            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.rootfs.wic.bz2
-            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.rootfs.wic.bmap
-            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.rootfs.manifest
-            ${{ env.DEPLOY_DIR }}/pyronear-bundle-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.raucb
+            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.rootfs-${{ env.OS_VERSION }}.wic.bz2
+            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.rootfs-${{ env.OS_VERSION }}.wic.bmap
+            ${{ env.DEPLOY_DIR }}/pyronear-image-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}.rootfs-${{ env.OS_VERSION }}.manifest
+            ${{ env.DEPLOY_DIR }}/pyronear-bundle-${{ env.IMAGE_TYPE }}-${{ env.YOCTO_MACHINE }}-${{ env.OS_VERSION }}.raucb
+          if-no-files-found: error
