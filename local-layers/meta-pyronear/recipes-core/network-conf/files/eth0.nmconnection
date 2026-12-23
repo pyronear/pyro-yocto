@@ -8,6 +8,10 @@ interface-name=eth0
 [ipv4]
 method=auto
 addresses=10.0.0.10/24
+# Infinite DHCP timeout (2147483647). With the default 45 s and no DHCP server
+# (point-to-point link), the activation fails and removes 10.0.0.10, then after
+# 4 failures NetworkManager blocks the profile for 5 min: SSH freezes.
+dhcp-timeout=2147483647
 
 [ipv6]
 method=ignore
