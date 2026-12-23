@@ -2,7 +2,7 @@
 Description=Auto-expand RootFS Partition on first boot
 DefaultDependencies=no
 After=systemd-udevd.service
-Before=pyro-init.service docker.service containerd.service
+Before=docker.service containerd.service
 ConditionPathExists=!/data/.resized
 
 [Service]
