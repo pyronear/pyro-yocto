@@ -252,15 +252,17 @@ Once the image is built with a debug UART, connect your Raspberry Pi 5 to your P
 
 ### SSH
 
-The target ships with two possible Ethernet configurations:
+The board can have two addresses on Ethernet at the same time:
 
-* **Fixed IP** : connect directly, the address is **10.0.0.10** :
+* **DHCP address**: given by your router, when there is one. Look it up on the router (e.g. in its list of DHCP leases). With an image built with a debug UART, you can also connect via UART (see above) and run `ip a`.
+* **Fixed address 10.0.0.10**: always there, even without a DHCP server. It is only reachable from a PC that has an address in `10.0.0.0/24`, in practice with a direct cable between the PC and the board. Behind a router, use the DHCP address.
 
-  ```bash
-  ssh your-user@10.0.0.10
-  ```
+Connect with the user of your image, `root` on the dev image or `pi` on the prod image:
 
-* **DHCP** : retrieve the IP address assigned to the board from your DHCP server (e.g. the router's list of DHCP leases), then SSH to it. With an image built with a debug UART, you can also connect via UART (see above) and run `ip a`.
+```bash
+ssh root@<pi-ip>   # dev image
+ssh pi@<pi-ip>     # prod image
+```
 
 **For the future** if you want to connect the raspberry pi in wifi, you can refer to the [Network configuration](#-network-configuration) section.
 
