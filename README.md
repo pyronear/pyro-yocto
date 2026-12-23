@@ -11,13 +11,29 @@ For the end-to-end procedure, from a blank SD card to a running engine deployed 
 
 For what was tested on a real board, and what is still open, see [docs/validation-1.0.1.md](docs/validation-1.0.1.md).
 
+## 🧭 How it works
+
+```text
+ Linux PC                          Raspberry Pi 5
++------------------+              +--------------------------------+
+| Yocto builds:    |  first time  | slot A  \  system, read-only:  |
+|  - the image     | -- flash --> | slot B  /  one runs at a time  |
+|  - the update    |              |                                |
+|    bundle        | -- update -> | /data      kept across updates |
++------------------+  (idle slot) +--------------------------------+
+```
+
+* Your PC builds the image, and you flash it onto the SD card of the Pi.
+* The Pi has two system slots, A and B. An update is written to the slot that is not running, then the Pi restarts on it. `/data` is not touched: it holds the settings, the Docker images and the logs.
+* Yocto owns the OS (this repository). Ansible owns the application: it deploys Pyro-Engine from [pi-manager-template](https://github.com/pyronear/pi-manager-template).
+
 ## ✅ Prerequisites
 
 ### Hardware
 
 #### Host
 
-Follow Yocto's official [system requirements](https://docs.yoctoproject.org/ref-manual/system-requirements.html):
+The build host must run Linux. Follow Yocto's official [system requirements](https://docs.yoctoproject.org/ref-manual/system-requirements.html):
 
 * At least 140 GB of free disk space (more for complex images, running multiple builds, or caching build artifacts)
 * As much RAM and as many CPU cores as possible (builds can technically run with 32 GB of RAM on a 4-core machine, but will be much faster with more)
@@ -25,7 +41,7 @@ Follow Yocto's official [system requirements](https://docs.yoctoproject.org/ref-
 #### Target
 
 * You will need a Raspberry Pi 5 (minimum 2 GB RAM)
-* You will need a micro SD card (minimum 4 GB)
+* You will need a micro SD card (16 GB or larger recommended, 4 GB is the technical minimum)
 
 ### Development environment
 
@@ -139,7 +155,9 @@ You must therefore generate these keys before starting the build. These keys wil
   source bitbake-builds/pyro-wrynose-pyro-rpi5/build/init-build-env
   ```
 
-Start the compilation of the `pyronear-image` custom image:
+Start the compilation of the `pyronear-image` custom image.
+
+The first build takes hours (3 to 4 hours on a GitHub runner, for example) and downloads tens of GB. If it is interrupted, run the same command again: it resumes from where it stopped. If it then fails, see [Build interrupted mid-way](#build-interrupted-mid-way).
 
 * **Production image**: Contains only what is strictly necessary to run the Pyro Engine:
 
@@ -222,6 +240,8 @@ The build needs the tags: fetch them with `git fetch --tags` if your clone does 
 
 You need access to your Raspberry Pi 5 to finish configuring it. For the first connection, it is recommended to use Ethernet.
 
+Log in as `root` on the dev image (no password), and as `pi` on the prod image. The `pi` user needs `sudo` for system commands, so the commands to run on the Pi are written with `sudo`. They also work as `root`.
+
 ### UART
 
 > [!WARNING]
@@ -282,7 +302,7 @@ Once provisioning is complete, Ansible has installed all the configuration on th
 * Run this command in the Pi 5 terminal to check that everything is working properly:
 
   ```bash
-  docker logs -f engine
+  sudo docker logs -f engine
   ```
 
 ## 🔄 OS Update
@@ -322,12 +342,12 @@ The OS update process consists of two steps:
 
   ```bash
   # bundle dev
-  scp pyronear-bundle-dev-pyronear-rpi5.raucb your-user@X.X.X.X:/tmp/
+  scp -O pyronear-bundle-dev-pyronear-rpi5.raucb root@X.X.X.X:/tmp/
   ```
 
   ```bash
   # bundle prod
-  scp pyronear-bundle-prod-pyronear-rpi5.raucb your-user@X.X.X.X:/tmp/
+  scp -O pyronear-bundle-prod-pyronear-rpi5.raucb pi@X.X.X.X:/tmp/
   ```
 
 * Connect to the Pi 5 via SSH
@@ -335,7 +355,7 @@ The OS update process consists of two steps:
 * Run the update command:
 
   ```bash
-  rauc install /tmp/pyronear-bundle-*.raucb
+  sudo rauc install /tmp/pyronear-bundle-*.raucb
   ```
 
 If everything goes well, you should see the following message:
@@ -378,12 +398,16 @@ installing
 Installing `/tmp/pyronear-bundle-prod-pyronear-rpi5.raucb` succeeded
   ```
 
-To finish, you just need to restart the Raspberry Pi 5 in order to boot on the new image.
+To finish, you just need to restart the Raspberry Pi 5 in order to boot on the new image:
+
+```bash
+sudo reboot
+```
 
 * Once rebooted, check that the update was successful:
 
   ```bash
-  rauc status
+  sudo rauc status
   ```
 
   Here is an example of what you should see if the update was successful. Notice that the system has booted from rootfs.1 (B), the slot that was just updated.
@@ -497,13 +521,13 @@ Notes:
   To get the list of available WiFi networks, use the following command:
 
   ```bash
-  nmcli dev wifi list
+  sudo nmcli dev wifi list
   ```
 
   Then use the `nmcli` command to configure the WiFi. You just need to replace `YourWiFiNetworkName` and `YourPassword` with your WiFi network information.
 
   ```bash
-  nmcli dev wifi connect "YourWiFiNetworkName" password "YourPassword" 
+  sudo nmcli dev wifi connect "YourWiFiNetworkName" password "YourPassword" 
   ```
 
 ## ⚠️ RAUC note
@@ -511,8 +535,8 @@ Notes:
 If an update turns out to be faulty, roll back to the previous slot:
 
 ```bash
-rauc status mark-active other
-reboot
+sudo rauc status mark-active other
+sudo reboot
 ```
 
 After rebooting, check the slot as described in [Boot verification](#boot-verification).
