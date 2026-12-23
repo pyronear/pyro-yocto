@@ -195,7 +195,14 @@ The images and bundles can also be built on GitHub, without a local Yocto setup.
   | `RAUC_CERT_PEM` | `rauc.cert.pem` |
   | `RAUC_KEY_PEM` | `rauc.key.pem` |
 
-* For releases, create an environment named `cred-prod` (**Settings > Environments**) with a required reviewer, and add the same three secrets to it with the production keys.
+* For releases, create an environment named `cred-prod` (**Settings > Environments**) with a required reviewer, and add the production keys to it as environment secrets. They have their own names, so that a missing production key stops the build instead of falling back on a development one:
+
+  | Secret | File |
+  | --- | --- |
+  | `RAUC_PROD_CA_CERT_PEM` | `rauc-ca.cert.pem` |
+  | `RAUC_PROD_CERT_PEM` | `rauc.cert.pem` |
+  | `RAUC_PROD_KEY_PEM` | `rauc.key.pem` |
+
 * Run **Build Yocto Environment Docker image** once. Run it again only when `support/docker/dockerfile` changes.
 
 ### Start a build

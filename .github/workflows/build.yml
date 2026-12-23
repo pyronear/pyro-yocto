@@ -28,8 +28,9 @@ jobs:
       BUILD_ENV: pyro-wrynose-pyro-rpi5
       YOCTO_MACHINE: pyronear-rpi5
       DEPLOY_DIR: ./bitbake-builds/pyro-wrynose-pyro-rpi5/build/tmp/deploy/images/pyronear-rpi5
-    # Tags are signed with the prod keys (cred-prod environment, needs an
-    # approval), anything else with the dev keys from the repository secrets.
+    # Tags are signed with the prod keys (RAUC_PROD_* secrets of the cred-prod
+    # environment, needs an approval), anything else with the dev keys
+    # (RAUC_* repository secrets).
     environment: ${{ github.ref_type == 'tag' && 'cred-prod' || '' }}
     # Published by docker-image.yml. The env context is not available here.
     container:
@@ -54,17 +55,33 @@ jobs:
       - name: Compute the OS version
         run: echo "OS_VERSION=$(git describe --tags --always --dirty | sed 's/^v//')" >> "$GITHUB_ENV"
 
+      # The prod and dev keys have different secret names, so a missing prod
+      # secret cannot fall back on a dev one: an empty secret stops the build.
       - name: Provision RAUC credentials
+        shell: bash
         env:
-          RAUC_CA_CERT: ${{ secrets.RAUC_CA_CERT_PEM }}
-          RAUC_CERT: ${{ secrets.RAUC_CERT_PEM }}
-          RAUC_KEY: ${{ secrets.RAUC_KEY_PEM }}
+          KEY_PREFIX: ${{ github.ref_type == 'tag' && 'RAUC_PROD_' || 'RAUC_' }}
+          RAUC_CA_CERT_PEM: ${{ secrets.RAUC_CA_CERT_PEM }}
+          RAUC_CERT_PEM: ${{ secrets.RAUC_CERT_PEM }}
+          RAUC_KEY_PEM: ${{ secrets.RAUC_KEY_PEM }}
+          RAUC_PROD_CA_CERT_PEM: ${{ secrets.RAUC_PROD_CA_CERT_PEM }}
+          RAUC_PROD_CERT_PEM: ${{ secrets.RAUC_PROD_CERT_PEM }}
+          RAUC_PROD_KEY_PEM: ${{ secrets.RAUC_PROD_KEY_PEM }}
         run: |
           mkdir -p credentials/rauc
-          printf '%s' "$RAUC_CA_CERT" > credentials/rauc/rauc-ca.cert.pem
-          printf '%s' "$RAUC_CERT" > credentials/rauc/rauc.cert.pem
-          printf '%s' "$RAUC_KEY" > credentials/rauc/rauc.key.pem
-          chmod 600 credentials/rauc/rauc.key.pem
+          umask 077
+          # write <secret name without prefix> <file>
+          write() {
+            local secret="${KEY_PREFIX}$1"
+            if [ -z "${!secret}" ]; then
+              echo "::error::Secret ${secret} is missing or empty"
+              exit 1
+            fi
+            printf '%s' "${!secret}" > "credentials/rauc/$2"
+          }
+          write CA_CERT_PEM rauc-ca.cert.pem
+          write CERT_PEM rauc.cert.pem
+          write KEY_PEM rauc.key.pem
 
       - name: Setup Yocto build environment
         run: bitbake-setup init --non-interactive --setup-dir-name $BUILD_ENV pyro-wrynose.conf.json
