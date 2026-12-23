@@ -364,5 +364,10 @@ Good to know:
 * If the new system fails its health check (storage, network service, Docker,
   and the VPN client when it is enabled),
   the Pi reboots by itself and goes back to the previous slot after three tries.
+* The VPN configuration is in `/etc`, shared by both slots. If it is wrong (for
+  example a bad passphrase), or if the server rejects the station, OpenVPN
+  stops, the health check fails on both slots, and the Pi reboots up to six
+  times before it stays up. Going back to the other slot does not help: fix the
+  configuration, or run `sudo systemctl disable openvpn-client@client`.
 * The bundle must be signed with the keys in `credentials/rauc/`. Keep that
   folder backed up: without it, the Pi accepts no more updates.
