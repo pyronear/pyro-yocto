@@ -258,52 +258,15 @@ The target ships with two possible Ethernet configurations:
 
 ## 🧩 Target configuration
 
-This section explains how to provision the Raspberry Pi 5 with Ansible. It allows you to provide the essential files for setting up the Pyronear solution (Docker images: **pyro-engine** and **pyro-camera-api**).
+The Pyronear solution (Docker images: **pyro-engine** and **pyro-camera-api**) is deployed on the Raspberry Pi 5 with Ansible, from [pi-manager-template](https://github.com/pyronear/pi-manager-template).
 
-### 🤖 Ansible Setup
+Follow [docs/station-setup.md](docs/station-setup.md), from step 3: it covers your private configuration repo, the `.env` file, the Ansible container, the deployment of one station, and the network and VPN settings.
 
-* Create a folder for the Ansible configuration and clone the required repositories:
-
-  ```bash
-  mkdir Ansible-conf
-  cd Ansible-conf
-  git clone https://github.com/pyronear/pi-manager-template.git
-  git clone https://github.com/pyronear/pi-manager-example.git
-  ```
-
-* Configure these two repo folders using their respective documentation:
-
-  * [pi-manager-template](https://github.com/pyronear/pi-manager-template#setup)
-  * [pi-manager-example](https://github.com/pyronear/pi-manager-example#step-2--configure-the-api-url-and-credentials) *(It is not necessary to perform step 1 because the Yocto image already embeds the elements)*
-
-> **Warning:** On a Yocto device, **never** run `setup_pi.sh` or `init-one-engine`. These scripts use `apt` and target Raspberry Pi OS, whereas the Yocto image already embeds all necessary system components.
-
-## ▶️ Provisioning
-
-We will now launch the Ansible configuration.
-
-* Go to the "pi-manager-template" folder:
-
-  ```bash
-  cd pi-manager-template
-  ```
-
-* Launch the Ansible container:
-
-  ```bash
-  make ansible-up
-  ```
-  * Note: `make ansible-up` requires a `.env` file configured first in `pi-manager-template`, as described in its repository README.
-
-* Inside the Ansible container shell, deploy the Pyronear solution on the Raspberry Pi(s) with:
-
-  ```bash
-  make deploy-all-engines
-  ```
+> **Warning:** On a Yocto device, **never** run `setup_pi.sh` or `make init-one-engine`. They use `apt` and target Raspberry Pi OS. The guide says how to set up what they would have configured.
 
 ## 🛠️ Test
 
-Once provisioning is complete, Ansible has installed all the configuration on the target and pulled the `pyro-engine` Docker image. The system then reboots.
+Once provisioning is complete, Ansible has installed all the configuration on the target and pulled the `pyro-engine` Docker image.
 
 * Reconnect via SSH, either with the fixed IP or the DHCP-assigned IP (see [Debug connection](#-debug-connection)).
 * Run this command in the Pi 5 terminal to check that everything is working properly:
@@ -438,7 +401,7 @@ For the update process using Ansible, you will need the previously presented git
 
 * Copy the bundle image file (`.raucb`) in the folder `bundles` of `pi-manager-example` (**sister repo**) by renaming it to "`pyronear-bundle-rpi5.raucb`"
 
-* Start the docker as explained in the [Provisioning](#️-provisioning) section
+* Start the docker as explained in the [station setup guide](docs/station-setup.md)
 
 * Run the update command:
 
