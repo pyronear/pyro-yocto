@@ -7,6 +7,10 @@ This repository is the manual for building, flashing, provisioning, and updating
 * Provisioning the Raspberry Pi 5 with Ansible (network, credentials, Docker services)
 * Building and deploying RAUC OTA update bundles, and managing OS updates
 
+For the end-to-end procedure, from a blank SD card to a running engine deployed with pi-manager-template, see [docs/station-setup.md](docs/station-setup.md).
+
+For what was tested on a real board, and what is still open, see [docs/validation-1.0.1.md](docs/validation-1.0.1.md).
+
 ## ✅ Prerequisites
 
 ### Hardware
@@ -153,6 +157,23 @@ Start the compilation of the `pyronear-image` custom image:
     ```
 
   **It is recommended to start by creating the image in dev mode in order to carry out the system configuration more efficiently thanks to the user "root" without password**
+
+### Versioning
+
+The OS version comes from git, so every image and bundle can be traced back to a commit.
+
+* To release a version, tag `main` and push the tag, then build:
+
+  ```bash
+  git tag v1.2.0
+  git push origin v1.2.0
+  ```
+
+* On the tag, the version is `1.2.0`. Three commits later it is `1.2.0-3-gabc1234`. Uncommitted changes add `-dirty`. Without any tag, it is the short commit.
+* On a device, read it with `cat /etc/os-release`: `VERSION_ID` is the version and `BUILD_ID` is the commit.
+* For a bundle, `rauc info <bundle>.raucb` shows the same version.
+
+The build needs the tags: fetch them with `git fetch --tags` if your clone does not have them.
 
 ## 💾 Flash the microSD card
 
