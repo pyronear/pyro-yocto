@@ -14,4 +14,6 @@ addresses=10.0.0.10/24
 dhcp-timeout=2147483647
 
 [ipv6]
-method=ignore
+# The stations do not use IPv6: no address on eth0, not even link-local.
+# The ipv6 distro feature stays enabled because Docker requires it.
+method=disabled
