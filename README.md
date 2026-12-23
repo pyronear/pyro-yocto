@@ -172,6 +172,7 @@ The OS version comes from git, so every image and bundle can be traced back to a
 * On the tag, the version is `1.2.0`. Three commits later it is `1.2.0-3-gabc1234`. Uncommitted changes add `-dirty`. Without any tag, it is the short commit.
 * On a device, read it with `cat /etc/os-release`: `VERSION_ID` is the version and `BUILD_ID` is the commit.
 * For a bundle, `rauc info <bundle>.raucb` shows the same version.
+* The files in `deploy/images` carry it too, for example `pyronear-bundle-dev-pyronear-rpi5-1.2.0-3-gabc1234.raucb`. The names without a version, such as `pyronear-bundle-dev-pyronear-rpi5.raucb`, are links to the latest build.
 
 The build needs the tags: fetch them with `git fetch --tags` if your clone does not have them.
 
@@ -211,9 +212,11 @@ The build needs the tags: fetch them with `git fetch --tags` if your clone does 
 
 **Now you can insert the micro-sd card into your Raspberry Pi 5 and turn it on.**
 
+* On first boot, the `/data` partition automatically expands to occupy the SD card. **Do NOT power off during this first boot.** Check completion with `systemctl status expand-data.service` (`active (exited)`), or check that `/data/.resized` exists.
+
 **If you used prod mode during image creation, you will need to log in with the "pi" user. Information about the default password and how to change it is available in the [Pi user login and password](#️-pi-user-login-and-password) section.**
 
-**You can connect to the Raspberry Pi 5 via SSH or via the UART to finish configuring the system. To do this, please follow the steps in the [Debug connection](#-debug-connection) section.**
+**You can connect to the Raspberry Pi 5 via SSH to finish configuring the system. To do this, please follow the steps in the [Debug connection](#-debug-connection) section.**
 
 ## 🔌 Debug connection
 
@@ -221,7 +224,12 @@ You need access to your Raspberry Pi 5 to finish configuring it. For the first c
 
 ### UART
 
-Connect your Raspberry Pi 5 to your PC using a USB-to-TTL (3.3V) adapter. This gives you access to the debug console without a screen or a network connection, and is the way to retrieve the Ethernet IP address when the target is configured for DHCP (see SSH below).
+> [!WARNING]
+> **The serial console is disabled by default.** With the default build, no UART gives access to the board: neither the J16 debug connector nor GPIO14/15 shows a login prompt or the kernel logs. This is the configuration to use for every device deployed in the field, so that nobody with physical access to the board can log in through a debug connector.
+>
+> The UART is a **development tool only**, mainly to debug a boot that fails (U-Boot, RAUC slot selection, kernel, systemd) or a board that is not reachable over the network. To use it, rebuild the image with `PYRONEAR_DEBUG_UART` set, as explained in the [UART](#-uart) section of the target configuration, and **never deploy that image in the field**.
+
+Once the image is built with a debug UART, connect your Raspberry Pi 5 to your PC using a USB-to-TTL (3.3V) adapter, on the J16 debug connector or on GPIO14/15 depending on the value chosen. This gives you access to the debug console without a screen or a network connection.
 
 * Open a serial terminal on your PC (e.g. Minicom, Screen or PuTTY) set to a baud rate of 115,200.
 
@@ -252,77 +260,21 @@ The target ships with two possible Ethernet configurations:
   ssh your-user@10.0.0.10
   ```
 
-* **DHCP** : connect via UART (see above) and run `ip a` to retrieve the IP address assigned by your DHCP server, then SSH to it.
+* **DHCP** : retrieve the IP address assigned to the board from your DHCP server (e.g. the router's list of DHCP leases), then SSH to it. With an image built with a debug UART, you can also connect via UART (see above) and run `ip a`.
 
 **For the future** if you want to connect the raspberry pi in wifi, you can refer to the [Network configuration](#-network-configuration) section.
 
 ## 🧩 Target configuration
 
-This section explains how to provision the Raspberry Pi 5 with Ansible. It allows you to provide the essential files for setting up the Pyronear solution (Docker images: **pyro-engine** and **pyro-camera-api**).
+The Pyronear solution (Docker images: **pyro-engine** and **pyro-camera-api**) is deployed on the Raspberry Pi 5 with Ansible, from [pi-manager-template](https://github.com/pyronear/pi-manager-template).
 
-Then configure these two repo folders using their respective documentation :
+Follow [docs/station-setup.md](docs/station-setup.md), from step 3: it covers your private configuration repo, the `.env` file, the Ansible container, the deployment of one station, and the network and VPN settings.
 
-* [pi-manager-template](https://github.com/pyronear/pi-manager-template#setup)
-* [pi-manager-example](https://github.com/pyronear/pi-manager-example#step-2--configure-the-api-url-and-credentials) (It is not necessary to perform step 1 because the Yocto image already embeds the elements)
-
-### 🤖 Ansible
-
-Once the environment is configured, we need to install all the essential elements for the operation of Pyronear's AI.
-
-* Create a folder for the Ansible configuration.
-
-  ```bash
-  mkdir Ansible-conf
-  cd Ansible-conf
-  ```
-
-* Install the "pi-manager-template" repo inside this Ansible configuration folder:
-
-  ```bash
-  git clone https://github.com/pyronear/pi-manager-template.git
-  ```
-
-* Also install the "pi-manager-example" repo in this Ansible configuration folder:
-
-  ```bash
-  git clone https://github.com/pyronear/pi-manager-example.git
-  ```
-
-* To configure Ansible, we must first place ourselves in a Python venv environment:
-  * We navigate to the same directory as the two folders we just cloned:
-
-  ```bash
-  python3 -m venv venv
-  source venv/bin/activate
-  ```
-
-## ▶️ Provisioning
-
-We will now launch the Ansible configured previously.
-
-* Verify that we are in the Python virtual environment:
-
-* Go to the "pi-manager-template" folder
-
-  ```bash
-  cd pi-manager-template
-  ```
-
-* Launch the following command to set up docker:
-
-  ```bash
-  make ansible-up
-  ```
-
-* Deploy Ansible on the Raspberry Pi(s) with:
-
-  ```bash
-  make deploy-all-engines
-  ```
+> **Warning:** On a Yocto device, **never** run `setup_pi.sh` or `make init-one-engine`. They use `apt` and target Raspberry Pi OS. The guide says how to set up what they would have configured.
 
 ## 🛠️ Test
 
-Once provisioning is complete, Ansible has installed all the configuration on the target and pulled the `pyro-engine` Docker image. The system then reboots.
+Once provisioning is complete, Ansible has installed all the configuration on the target and pulled the `pyro-engine` Docker image.
 
 * Reconnect via SSH, either with the fixed IP or the DHCP-assigned IP (see [Debug connection](#-debug-connection)).
 * Run this command in the Pi 5 terminal to check that everything is working properly:
@@ -333,7 +285,9 @@ Once provisioning is complete, Ansible has installed all the configuration on th
 
 ## 🔄 OS Update
 
-The system uses a symmetric A/B rootfs scheme managed by RAUC: an update is installed on the currently inactive slot while the other one keeps running, then the device boots on the newly updated slot, which makes rollback straightforward if something goes wrong.
+The system uses a symmetric A/B rootfs layout managed by RAUC, consisting of two rootfs slots (`rootfs.0` / Slot A and `rootfs.1` / Slot B) and a persistent `/data` partition for user state, Docker images, and logs.
+
+Updates are installed on the inactive slot while the active slot runs. Upon reboot, U-Boot switches to the updated slot. If the new slot does not boot, or boots but fails its health check, U-Boot falls back to the previous slot after 3 failed attempts (`BOOT_A_LEFT` / `BOOT_B_LEFT`). See [Boot verification](#boot-verification).
 
 ### 🚀 System Update
 
@@ -457,13 +411,25 @@ For the update process using Ansible, you will need the previously presented git
 
 * Copy the bundle image file (`.raucb`) in the folder `bundles` of `pi-manager-example` (**sister repo**) by renaming it to "`pyronear-bundle-rpi5.raucb`"
 
-* Start the docker as explained in the [Provisioning](#️-provisioning) section
+* Start the docker as explained in the [station setup guide](docs/station-setup.md)
 
 * Run the update command:
 
   ```bash
   make update-os
   ```
+
+### Boot verification
+
+On each boot, U-Boot decrements the counter of the slot it starts (`BOOT_A_LEFT` or `BOOT_B_LEFT`). Once Linux runs, `pyronear-health-check.service` checks the storage, NetworkManager and Docker. Only when it passes does `rauc-mark-good.service` mark the booted slot as good and set its counter back to 3.
+
+If the health check still fails after 5 minutes, the station reboots by itself. After 3 failed boots, U-Boot falls back to the other slot.
+
+To verify a boot, including after an OTA update or a rollback, wait for the health check to finish (up to 5 minutes), then run these commands (with `sudo` on the prod image):
+
+* `systemctl status pyronear-health-check.service rauc-mark-good.service`: both succeeded.
+* `rauc status`: `Booted from` and `Activated` show the same slot, and its `boot status` is `good`. After an update, it is the slot that was just updated.
+* `fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT`: `BOOT_ORDER` starts with the booted slot (for example `B A` when running on B), and the counter of that slot is 3.
 
 ## 🔧 Advanced configuration
 
@@ -495,22 +461,32 @@ The configuration of the pi user is done :
 
 ### 📟 UART
 
-In the machine configuration file "```pyronear-rpi5.conf```", you can choose the serial port to use for debugging:
+**By default, the serial console is disabled on both debug connectors (J16 and GPIO14/15).** Images for devices deployed in the field must always be built this way: a serial console gives a login prompt to anyone with physical access to the board.
+
+The serial console is meant for **development only**: debugging a boot that fails (U-Boot, RAUC slot selection, kernel, systemd), or a board that cannot be reached over the network. It is controlled by the `PYRONEAR_DEBUG_UART` variable, defined in "```pyronear-rpi5.conf```":
+
+| Value | Connector | What you get |
+| --- | --- | --- |
+| `none` (default) | none | No kernel console and no login prompt on any UART. **Use it for every field device.** |
+| `j16` | J16 debug connector (uart10, `ttyAMA10`) | U-Boot and kernel boot logs, then a login prompt. The best choice to debug a boot that fails. |
+| `gpio` | GPIO14/15 (RP1 uart0, `ttyAMA0`) | Kernel boot logs and a login prompt only: RP1 is only reachable once Linux brings up its PCIe link, so U-Boot stays silent there. Use it if you do not have the adapter cable for the J16 connector. |
+
+To enable it, do not edit `pyronear-rpi5.conf`: set the variable in the `conf/local.conf` file of your build directory (e.g. `bitbake-builds/pyro-wrynose-pyro-rpi5/build/conf/local.conf`), then rebuild the image:
 
 ```file
-# Enable serial port for debugging and communication
-# Choice of console UART:
-# - ENABLE_UART_UART0 = "1" : console on GPIO14/15 (RP1 uart0, via the uart0-pi5 overlay).
-#   RP1 is only reachable once Linux brings up it PCIe link,
-#   so U-Boot itself stays silent on this uart, only the kernel console works there.
-# - ENABLE_UART_UART0 = "0": console on the J16 debug connector (uart10, SoC-native, always available).
-#   Both U-Boot's and the kernel's boot logs become visible there.
+PYRONEAR_DEBUG_UART = "j16"
 ```
 
-* If you want to have U-boot debugging, you must set ```ENABLE_UART_UART0 = "0"```.
+Remove the line (or set it back to `"none"`) before building an image or a RAUC bundle for a field device.
 
-* If you don't have the adapter cable for the J16 port, use the GPIO ports (14/15) by setting ```ENABLE_UART_UART0 = "1"```.
-  However, note that the kernel console will be available, but not U-Boot.
+Notes:
+
+* The setting is part of the machine configuration (it writes `cmdline.txt` and `config.txt` on the boot partition, and the systemd units of the rootfs), so it applies to both `pyronear-image-dev` and `pyronear-image-prod`. Enabling it does not make an image a dev image, and the dev image does not enable it.
+* A RAUC bundle only updates the rootfs, not the boot partition. To enable or disable the console on a board, reflash the SD card rather than installing a bundle.
+* `ENABLE_UART = "1"` stays set in any case: U-Boot needs `enable_uart=1` in `config.txt` to run, but it does not open a console by itself.
+* With `none`, U-Boot is silent and reads no input on its console (`CONFIG_SILENT_CONSOLE`, `stdin=nulldev`). If the kernel fails to boot, U-Boot resets the board instead of showing its prompt, so that RAUC falls back to the other slot.
+* Even with `none`, the Raspberry Pi 5 firmware still prints logs on J16 at every boot, before U-Boot starts: the EEPROM bootloader, the VideoCore firmware (`MESS:` lines) and the ARM Trusted Firmware (`NOTICE: BL31`). These logs do not come from the Yocto image and do not accept any input.
+* To check a board, run `cat /proc/cmdline` (expected: `console=tty1`, no `ttyAMA`) and `systemctl list-units 'serial-getty@*'` (expected: no unit).
 
 ### 📡 Network configuration
 
@@ -530,18 +506,14 @@ In the machine configuration file "```pyronear-rpi5.conf```", you can choose the
 
 ## ⚠️ RAUC note
 
-If an update turns out to be faulty, you can roll back to the previous slot:
+If an update turns out to be faulty, roll back to the previous slot:
 
 ```bash
-# You must replace "X" by the number of the targeted slot.
-rauc status mark-active rootfs.X
-```
-
-It is then recommended to restart the Raspberry Pi 5 in order to boot on the previous image.
-
-```bash
+rauc status mark-active other
 reboot
 ```
+
+After rebooting, check the slot as described in [Boot verification](#boot-verification).
 
 ## 🧯 Troubleshooting
 
@@ -586,3 +558,17 @@ Fix:
    ```bash
    bitbake -c cleansstate <recipe>
    ```
+
+### No console on the UART
+
+This is the expected behavior: the serial console is disabled by default (`PYRONEAR_DEBUG_UART = "none"`). To get one on a development board, set `PYRONEAR_DEBUG_UART` in `conf/local.conf` and reflash the SD card, as explained in the [UART](#-uart) section.
+
+### A login prompt is still available on J16 or GPIO14/15
+
+The board was probably updated with a RAUC bundle rather than reflashed. The kernel `console=` parameter lives in `cmdline.txt` on the boot partition, which bundles do not update. Check with `cat /proc/cmdline`: if it contains `ttyAMA`, reflash the SD card with an image built with `PYRONEAR_DEBUG_UART = "none"`.
+
+### Build fails with "RPI_USE_U_BOOT requires to enable the UART in config.txt"
+
+`ENABLE_UART = "0"` was set. U-Boot needs `enable_uart=1` on the Raspberry Pi 5, and meta-raspberrypi refuses this combination. Keep `ENABLE_UART = "1"`: it does not open a console by itself, the console is controlled by `PYRONEAR_DEBUG_UART` only.
+
+After a U-Boot or meta-raspberrypi update, check whether this requirement still holds (see the TODO in `pyronear-rpi5.conf`). If it no longer does, `ENABLE_UART` can be set to `"0"` when no debug UART is requested, to disable the UART at firmware level as well.
