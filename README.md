@@ -439,11 +439,13 @@ For the update process using Ansible, you will need the previously presented git
 
 * Start the docker as explained in the [station setup guide](docs/station-setup.md)
 
-* Run the update command:
+* Run the update command, where `<host>` is the name of the station in the inventory:
 
   ```bash
-  make update-os
+  make update-os SITE=<host>
   ```
+
+  It installs the bundle, reboots the station and checks that it runs on the new slot.
 
 ### Boot verification
 
