@@ -14,4 +14,5 @@ IMAGE_FEATURES += " \
 IMAGE_INSTALL += " \
     nano \
     htop \
+    dev-banner \
 "
