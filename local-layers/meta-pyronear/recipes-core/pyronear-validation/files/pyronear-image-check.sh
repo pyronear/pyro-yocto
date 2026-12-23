@@ -1,119 +1,48 @@
 #!/bin/bash
-# -----------------------------------------------------------------------------
-# Pyronear Yocto Image Automatic Validation Script
-# -----------------------------------------------------------------------------
-# -euo pipefail:
-#   -e: Exit immediately if a command exits with a non-zero status.
-#   -u: Treat unset variables as an error.
-#   -o pipefail: Return status of the last command to exit with a non-zero status in a pipeline.
+# Qualifies a development image at boot. /data, the /etc overlay, NetworkManager
+# and Docker are already checked by pyronear-health-check: only what it does
+# not cover is checked here.
+# Results: journalctl -u pyronear-validation
 set -euo pipefail
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-NC='\033[0m'
-
-LOG_FILE="/data/validation.log"
-
 pass() {
-    echo -e "${GREEN}[OK]${NC}   $1" | tee -a "$LOG_FILE"
+    echo "[OK]   $1"
 }
 
 fail() {
-    echo -e "${RED}[FAIL]${NC} $1" | tee -a "$LOG_FILE" >&2
+    echo "[FAIL] $1" >&2
     exit 1
 }
 
-echo "=== Beginning Pyronear Image Validation Check [$(date)] ===" | tee -a "$LOG_FILE"
+# 1. sudo rights of the pi user. Listed by root: pi needs a password to use
+#    sudo, so its access cannot be tried from here.
+id pi >/dev/null 2>&1 || fail "user pi does not exist"
+SUDO_RULES=$(LC_ALL=C sudo -n -l -U pi) || fail "cannot read the sudo rights of pi"
+grep -qF '(ALL : ALL) ALL' <<< "$SUDO_RULES" || fail "pi cannot run all commands with sudo"
+pass "pi can use sudo"
 
-# =============================================================================
-# CHECK 1: Expansion and mounting of /data partition
-# =============================================================================
-if mountpoint -q /data; then
-    FREE_DATA_MB=$(df -m /data | awk 'NR==2 {print $4}')
-    if [ "$FREE_DATA_MB" -gt 100 ]; then
-        pass "/data partition is mounted and expanded (${FREE_DATA_MB}MB free)"
-    else
-        fail "/data partition space is critically low (${FREE_DATA_MB}MB free)"
-    fi
-else
-    fail "/data is NOT a valid mountpoint!"
-fi
-
-# =============================================================================
-# CHECK 2: User 'pi' existence and sudo privileges
-# =============================================================================
-if id "pi" >/dev/null 2>&1; then
-    if sudo -u pi -n true 2>/dev/null; then
-        pass "User 'pi' exists and has passwordless sudo access"
-    else
-        fail "User 'pi' exists but sudo passwordless access failed"
-    fi
-else
-    fail "User 'pi' does not exist on this image"
-fi
-
-# =============================================================================
-# CHECK 3: Network Service (NetworkManager)
-# =============================================================================
-if systemctl is-active --quiet NetworkManager; then
-    pass "NetworkManager service is running"
-else
-    fail "NetworkManager service is NOT running or failed"
-fi
-
-# =============================================================================
-# CHECK 4: Docker Container Engine
-# =============================================================================
-if docker info >/dev/null 2>&1; then
-    pass "Docker daemon is active and responding"
-else
-    fail "Docker daemon is not responding"
-fi
-
-# =============================================================================
-# CHECK 5: Persistence of /home/pi and /home/engine directories
-# =============================================================================
-for HOME_DIR in "/home/pi" "/home/engine"; do
-    if [ -d "$HOME_DIR" ]; then
-        TEST_FILE="$HOME_DIR/.persist_test"
-        if touch "$TEST_FILE" 2>/dev/null; then
-            rm -f "$TEST_FILE"
-            pass "Directory $HOME_DIR is writable and persistent"
-        else
-            fail "Directory $HOME_DIR is NOT writable!"
-        fi
-    else
-        echo -e "[WARN] Directory $HOME_DIR does not exist yet" | tee -a "$LOG_FILE"
-    fi
+# 2. Home directories: mounted from /data, and writable by their owner (root
+#    could write even with wrong permissions).
+for OWNER in pi engine; do
+    HOME_DIR="/home/$OWNER"
+    grep -q " $HOME_DIR " /proc/mounts || fail "$HOME_DIR is not mounted from /data"
+    # shellcheck disable=SC2016  # $1 is expanded by the inner shell
+    sudo -n -u "$OWNER" sh -c 'f=$(mktemp "$1/.validation.XXXXXX") && rm -f "$f"' sh "$HOME_DIR" \
+        || fail "$HOME_DIR is not writable by $OWNER"
+    pass "$HOME_DIR is persistent and writable by $OWNER"
 done
 
-# =============================================================================
-# CHECK 6: Detection of failed systemd services
-# =============================================================================
-FAILED_SERVICES=$(systemctl --failed --no-legend --plain | awk '{print $1}')
+# 3. Failed systemd units
+FAILED_UNITS=$(systemctl --failed --no-legend --plain | awk '{print $1}')
+[ -z "$FAILED_UNITS" ] || fail "failed systemd units: $FAILED_UNITS"
+pass "no failed systemd unit"
 
-if [ -n "$FAILED_SERVICES" ]; then
-    fail "Systemd failed services detected: $FAILED_SERVICES"
-else
-    pass "No failed systemd services found"
-fi
+# 4. RAUC knows which slot is booted
+RAUC_STATUS=$(rauc status --output-format=shell) || fail "rauc status failed"
+BOOTED_SLOT=$(sed -n 's/^RAUC_SYSTEM_BOOTED_BOOTNAME=//p' <<< "$RAUC_STATUS" | tr -d "'\"")
+case "$BOOTED_SLOT" in
+    A|B) pass "RAUC works, booted from slot $BOOTED_SLOT" ;;
+    *) fail "RAUC does not know the booted slot (got '$BOOTED_SLOT')" ;;
+esac
 
-# =============================================================================
-# CHECK 7: RAUC A/B Update System
-# =============================================================================
-if command -v rauc >/dev/null 2>&1; then
-    if rauc status >/dev/null 2>&1; then
-        ACTIVE_SLOT=$(rauc status --output-format=shell 2>/dev/null | grep 'RAUC_BOOT_SLOT' | cut -d'=' -f2 | tr -d "'" || echo "unknown")
-        pass "RAUC update engine is functional (Booted slot: ${ACTIVE_SLOT:-unknown})"
-    else
-        fail "RAUC status check failed"
-    fi
-else
-    fail "RAUC binary is missing on this image"
-fi
-
-# =============================================================================
-# PROCESS END: Global Success
-# =============================================================================
-echo "=== All Validation Checks PASSED Successfully [$(date)] ===" | tee -a "$LOG_FILE"
-exit 0
+echo "All validation checks passed"

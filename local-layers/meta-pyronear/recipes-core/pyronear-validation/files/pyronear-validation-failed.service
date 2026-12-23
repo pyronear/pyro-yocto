@@ -3,4 +3,4 @@ Description=Pyronear Validation Failure Handler
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'echo "CRITICAL: Yocto Image Qualification Failed! Check /data/validation.log" | wall'
+ExecStart=/bin/sh -c 'echo "CRITICAL: Yocto Image Qualification Failed! Run: journalctl -u pyronear-validation" | wall'

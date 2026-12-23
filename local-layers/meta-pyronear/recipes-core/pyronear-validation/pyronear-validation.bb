@@ -1,5 +1,5 @@
 SUMMARY = "Pyronear image validation checklist script and systemd service"
-DESCRIPTION = "Runs validation checks (data expansion, sudo, Docker, NetworkManager, RAUC, systemd status) on startup."
+DESCRIPTION = "Runs validation checks (sudo, home directories, failed units, RAUC) on startup, in addition to pyronear-health-check."
 LICENSE = "Apache-2.0"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/Apache-2.0;md5=89aea4e17d99a7cacdbeed46a0096b10"
 
@@ -15,15 +15,15 @@ S = "${UNPACKDIR}"
 
 RDEPENDS:${PN} += " \
     bash \
-    systemd \
-    docker \
     rauc \
-    networkmanager \
     sudo \
+    user-pi \
+    pyro-setup \
+    util-linux-wall \
 "
 
 SYSTEMD_PACKAGES = "${PN}"
-SYSTEMD_SERVICE:${PN} = "pyronear-validation.service pyronear-validation-failed.service"
+SYSTEMD_SERVICE:${PN} = "pyronear-validation.service"
 SYSTEMD_AUTO_ENABLE:${PN} = "enable"
 
 do_configure[noexec] = "1"
