@@ -212,6 +212,8 @@ The build needs the tags: fetch them with `git fetch --tags` if your clone does 
 
 **Now you can insert the micro-sd card into your Raspberry Pi 5 and turn it on.**
 
+* On first boot, the `/data` partition automatically expands to occupy the SD card. **Do NOT power off during this first boot.** Check completion with `systemctl status expand-data.service` (`active (exited)`), or check that `/data/.resized` exists.
+
 **If you used prod mode during image creation, you will need to log in with the "pi" user. Information about the default password and how to change it is available in the [Pi user login and password](#️-pi-user-login-and-password) section.**
 
 **You can connect to the Raspberry Pi 5 via SSH to finish configuring the system. To do this, please follow the steps in the [Debug connection](#-debug-connection) section.**
@@ -283,7 +285,9 @@ Once provisioning is complete, Ansible has installed all the configuration on th
 
 ## 🔄 OS Update
 
-The system uses a symmetric A/B rootfs scheme managed by RAUC: an update is installed on the currently inactive slot while the other one keeps running, then the device boots on the newly updated slot, which makes rollback straightforward if something goes wrong.
+The system uses a symmetric A/B rootfs layout managed by RAUC, consisting of two rootfs slots (`rootfs.0` / Slot A and `rootfs.1` / Slot B) and a persistent `/data` partition for user state, Docker images, and logs.
+
+Updates are installed on the inactive slot while the active slot runs. Upon reboot, U-Boot switches to the updated slot. If the new slot does not boot, or boots but fails its health check, U-Boot falls back to the previous slot after 3 failed attempts (`BOOT_A_LEFT` / `BOOT_B_LEFT`). See [Boot verification](#boot-verification).
 
 ### 🚀 System Update
 
@@ -415,6 +419,18 @@ For the update process using Ansible, you will need the previously presented git
   make update-os
   ```
 
+### Boot verification
+
+On each boot, U-Boot decrements the counter of the slot it starts (`BOOT_A_LEFT` or `BOOT_B_LEFT`). Once Linux runs, `pyronear-health-check.service` checks the storage, NetworkManager and Docker. Only when it passes does `rauc-mark-good.service` mark the booted slot as good and set its counter back to 3.
+
+If the health check still fails after 5 minutes, the station reboots by itself. After 3 failed boots, U-Boot falls back to the other slot.
+
+To verify a boot, including after an OTA update or a rollback, wait for the health check to finish (up to 5 minutes), then run these commands (with `sudo` on the prod image):
+
+* `systemctl status pyronear-health-check.service rauc-mark-good.service`: both succeeded.
+* `rauc status`: `Booted from` and `Activated` show the same slot, and its `boot status` is `good`. After an update, it is the slot that was just updated.
+* `fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT`: `BOOT_ORDER` starts with the booted slot (for example `B A` when running on B), and the counter of that slot is 3.
+
 ## 🔧 Advanced configuration
 
 ### ⚙️ Pi user login and password
@@ -490,18 +506,14 @@ Notes:
 
 ## ⚠️ RAUC note
 
-If an update turns out to be faulty, you can roll back to the previous slot:
+If an update turns out to be faulty, roll back to the previous slot:
 
 ```bash
-# You must replace "X" by the number of the targeted slot.
-rauc status mark-active rootfs.X
-```
-
-It is then recommended to restart the Raspberry Pi 5 in order to boot on the previous image.
-
-```bash
+rauc status mark-active other
 reboot
 ```
+
+After rebooting, check the slot as described in [Boot verification](#boot-verification).
 
 ## 🧯 Troubleshooting
 
