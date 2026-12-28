@@ -4,7 +4,8 @@
 # Only OS-level checks: a broken pyro-engine container is an application
 # problem (deployed by Ansible, independent of the OS slot) and must not make
 # U-Boot switch slots. Network reachability and NTP sync are not checked
-# either: a field station may legitimately be offline.
+# either: a field station may legitimately be offline. For the same reason the
+# VPN check only looks at the client service, not at the tunnel.
 #
 # On failure, the station reboots so that U-Boot decrements BOOT_x_LEFT and
 # eventually falls back to the other slot. Reboots are capped by a counter on
@@ -41,12 +42,22 @@ check_docker() {
     timeout 20 docker info >/dev/null 2>&1 || { log "Docker daemon is not responding"; return 1; }
 }
 
+# Only on stations where the VPN was set up: it is the remote access, so an
+# update that breaks it must be rolled back. The service is active as soon as
+# OpenVPN runs, even if the server cannot be reached.
+check_vpn() {
+    systemctl is-enabled --quiet openvpn-client@client.service 2>/dev/null || return 0
+    systemctl is-active --quiet openvpn-client@client.service \
+        || { log "VPN client is enabled but not active"; return 1; }
+}
+
 run_checks() {
     rc=0
     check_data || rc=1
     check_etc_overlay || rc=1
     check_networkmanager || rc=1
     check_docker || rc=1
+    check_vpn || rc=1
     return $rc
 }
 
