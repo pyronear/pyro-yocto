@@ -1,8 +1,9 @@
 # ===============================================================================================================================================================================================================
 # Partition layout:
 # - p1: boot (VFAT, contains the bootloader and kernel)
-# - p2: rootfs (ext4, read-only root filesystem)
-# - p3: data (ext4, writable partition used for persistent data, including /etc modifications, Pyronear files, and containers)
+# - p2: rootfsA (ext4, read-only root filesystem, slot A)
+# - p3: rootfsB (ext4, read-only root filesystem, slot B)
+# - p4: data (ext4, writable partition used for persistent data, including /etc modifications, Pyronear files, and containers)
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 # 1. RootFS Partition: Built using the rootfs source, explicitly EXCLUDING the '/data' directory to ensure the base system remains Read-Only and clean.
 # 2. Data Partition: Built by extracting ONLY the '/data' directory from the rootfs source, creating a dedicated partition for application state and configuration, optimized for persistence and overlay mounts.

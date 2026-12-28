@@ -1,0 +1,29 @@
+Subject: [PATCH] rpi: silent console and no console input by default
+
+Change the default environment of the Raspberry Pi boards so that U-Boot
+gives no access through its serial console:
+- silent=1: with CONFIG_SILENT_CONSOLE, U-Boot prints nothing on its console.
+- stdin=nulldev: U-Boot reads no input, neither from the UART nor from a
+  keyboard, so even the fallback prompt after a failed boot is unusable.
+  usbkbd cannot be kept: USB is behind RP1 on the Raspberry Pi 5 and U-Boot
+  finds no USB controller, and when no stdin device is found U-Boot falls
+  back to "serial".
+
+Upstream-Status: Inappropriate [Pyronear specific]
+---
+ board/raspberrypi/rpi/rpi.env | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/board/raspberrypi/rpi/rpi.env b/board/raspberrypi/rpi/rpi.env
+--- a/board/raspberrypi/rpi/rpi.env
++++ b/board/raspberrypi/rpi/rpi.env
+@@ -7,7 +7,8 @@ dhcpuboot=usb start; dhcp u-boot.uimg; bootm
+ /* Environment */
+-stdin=serial,usbkbd
++stdin=nulldev
+ stdout=serial,vidconsole
+ stderr=serial,vidconsole
++silent=1
+
+ /* DFU over USB/UDC */
+ #ifdef CONFIG_CMD_DFU

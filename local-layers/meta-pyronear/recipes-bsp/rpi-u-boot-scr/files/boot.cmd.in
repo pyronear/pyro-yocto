@@ -44,3 +44,9 @@ fi
 load ${BOOT_DEV} ${kernel_addr_r} boot/@@KERNEL_IMAGETYPE@@
 if test ! -e mmc 0:1 uboot.env; then saveenv; fi;
 @@KERNEL_BOOTCMD@@ ${kernel_addr_r} - ${fdt_addr}
+
+# Only reached if the kernel failed to load or boot. Silent builds
+# (PYRONEAR_DEBUG_UART = "none") have no usable console, so reset instead of
+# falling back to the U-Boot prompt: the RAUC boot counters decremented above
+# then fall back to the other slot. Debug builds keep the prompt.
+if test -n "${silent}"; then reset; fi

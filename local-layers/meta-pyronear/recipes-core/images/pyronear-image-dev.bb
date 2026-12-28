@@ -15,4 +15,5 @@ IMAGE_INSTALL += " \
     nano \
     htop \
     pyronear-validation \
+    dev-banner \
 "

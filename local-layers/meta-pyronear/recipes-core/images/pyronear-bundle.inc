@@ -17,6 +17,8 @@ LICENSE = "Apache-2.0"
 # Must correspond EXACTLY to the 'compatible' field in system.conf
 RAUC_BUNDLE_COMPATIBLE = "pyronear-rpi5"
 RAUC_BUNDLE_VERSION = "${DISTRO_VERSION}"
+# Name the deployed bundle after the version instead of the build time
+BUNDLE_NAME = "${BUNDLE_BASENAME}-${MACHINE}-${DISTRO_VERSION}"
 
 # 'plain' format (default): valid for production, verifies full integrity before installation.
 # 'verity' format (recommended): optimizes update time and security via streaming verification (requires dm-verity in the kernel).
