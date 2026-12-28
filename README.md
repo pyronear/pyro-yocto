@@ -49,12 +49,6 @@ We will use the "Wrynose" version of Yocto. The whole Yocto/BitBake toolchain (i
 
 * Install Docker on your host machine: see the [official instructions](https://docs.docker.com/engine/install/).
 
-* Install bmaptool on your host machine. This one runs on the host, not in the container, since you will use it later to flash the microSD card directly from your PC:
-
-  ```bash
-  sudo apt install bmap-tools
-  ```
-
 * Start the container:
 
   ```bash
@@ -194,39 +188,59 @@ The OS version comes from git, so every image and bundle can be traced back to a
 
 The build needs the tags: fetch them with `git fetch --tags` if your clone does not have them.
 
+## 🔁 Build with GitHub Actions
+
+The images and bundles can also be built on GitHub, without a local Yocto setup. There are two workflows in `.github/workflows`:
+
+| Workflow | File | Purpose |
+| --- | --- | --- |
+| Build Yocto Environment Docker image | `docker-image.yml` | Publishes the build container to `ghcr.io/<owner>/<repo>:latest` |
+| Build Yocto images and RAUC bundles | `build.yml` | Builds the image and the RAUC bundle inside this container |
+
+### First setup of a repository or fork
+
+* Add the three RAUC files described in [Keys generation](#-keys-generation) as repository secrets (**Settings > Secrets and variables > Actions**). Use development keys here:
+
+  | Secret | File |
+  | --- | --- |
+  | `RAUC_CA_CERT_PEM` | `rauc-ca.cert.pem` |
+  | `RAUC_CERT_PEM` | `rauc.cert.pem` |
+  | `RAUC_KEY_PEM` | `rauc.key.pem` |
+
+* For releases, create an environment named `cred-prod` (**Settings > Environments**) with a required reviewer, and add the production keys to it as environment secrets. They have their own names, so that a missing production key stops the build instead of falling back on a development one:
+
+  | Secret | File |
+  | --- | --- |
+  | `RAUC_PROD_CA_CERT_PEM` | `rauc-ca.cert.pem` |
+  | `RAUC_PROD_CERT_PEM` | `rauc.cert.pem` |
+  | `RAUC_PROD_KEY_PEM` | `rauc.key.pem` |
+
+* Run **Build Yocto Environment Docker image** once. Run it again only when `support/docker/dockerfile` changes.
+
+### Start a build
+
+* **Manually**: in the **Actions** tab, select **Build Yocto images and RAUC bundles**, click **Run workflow**, then choose the branch and the image variant (`dev` or `prod`). The result is signed with the development keys.
+* **With a tag**: pushing a tag (see [Versioning](#versioning)) builds the `prod` variant, signed with the production keys once a reviewer approves the run.
+
+GitHub only shows the **Run workflow** button when the workflow file is on the default branch. The branch to build must contain it too.
+
+A full build takes more than two hours. The image (`.wic.bz2` and `.wic.bmap`), the manifest and the bundle (`.raucb`) are then available in the **Artifacts** section of the run.
+
+**A device only accepts bundles signed by the CA built into its image**: a bundle signed with the development keys cannot update a device running a release.
+
 ## 💾 Flash the microSD card
 
-**This step runs on your host, not inside the container**: exit the container shell (or open a new terminal on your host) so that `bmaptool` has direct access to the microSD card device. The build outputs are visible either way, since the project's root folder is bind-mounted at the same path on the host and in the container.
+**This step runs on your host, not inside the container**: exit the container shell (or open a new terminal on your host) so that the flashing tool has direct access to the microSD card device. The build outputs are visible either way, since the project's root folder is bind-mounted at the same path on the host and in the container.
 
-* Insert the micro SD card into your computer.
-* Note down the path to your microSD card (e.g. /dev/sdb or /dev/mmcblk0) to avoid any write errors :
-
-  ```bash
-  lsblk
-  ```
-
-* Unmount the partitions on the microSD card.
 * Go to the deploy folder:
 
   ```bash
   cd bitbake-builds/pyro-wrynose-pyro-rpi5/build/tmp/deploy/images/pyronear-rpi5/
   ```
 
-* Run the following command (replace `/dev/location_microSD` with your microSD card device, e.g., `/dev/sdb` or `/dev/mmcblk0`):
+* Follow [Flash the SD card](docs/station-setup.md#1-flash-the-sd-card) in the station setup guide, for Linux or macOS. It covers the tool to use, finding and unmounting the card, and writing the image.
 
-  ```bash
-  # image prod
-  sudo bmaptool copy pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2 /dev/location_microSD
-
-  # image dev
-  sudo bmaptool copy pyronear-image-dev-pyronear-rpi5.rootfs.wic.bz2 /dev/location_microSD
-  ```
-
-* Run the command "sync" before removing your microSD card :
-
-  ```bash
-  sync
-  ```
+The guide uses the prod image. For the dev image, replace the file name in the command with `pyronear-image-dev-pyronear-rpi5.rootfs.wic.bz2`.
 
 **Now you can insert the micro-sd card into your Raspberry Pi 5 and turn it on.**
 

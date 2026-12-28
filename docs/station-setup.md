@@ -16,32 +16,139 @@ For what was already tested on a board and the known limits, see
 You need:
 
 * A Raspberry Pi 5, a microSD card (4 GB minimum) and an Ethernet cable.
-* The image, `pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2`, and its
-  `.wic.bmap` file, in the same folder. Download both from the release, or
-  take them from your build.
+* The image and its `.wic.bmap` file, from a release or from your own build:
+  see [Get the image](#get-the-image).
 * The password of the `pi` user. Ask the person who built the image.
-* `bmaptool` and Docker on your computer.
+* Docker on your computer, and `bmaptool` if it runs Linux.
 * Internet access from the Pi, to reach GitHub, Docker Hub and the alert API.
 * An admin login on the alert API.
 * At least one camera reachable from the Pi.
 
 ## 1. Flash the SD card
 
-Find the SD card device first (for example `/dev/sdb`) and unmount its
-partitions:
+### Get the image
+
+You need two files, in the same folder:
+
+* `pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2`, the image. Do not
+  decompress it.
+* `pyronear-image-prod-pyronear-rpi5.rootfs.wic.bmap`, its block map. Only `bmaptool`, on Linux,
+  uses it.
+
+There are two ways to get them:
+
+* **From a release (recommended).** Open the
+  [latest release](https://github.com/pyronear/pyro-yocto/releases/latest) and
+  download both files from its "Assets". Or download them into the current
+  folder from a terminal, here for version `v1.0.1` (set the version you want):
+
+  ```bash
+  VERSION=v1.0.1
+  curl -fL --remote-name-all "https://github.com/pyronear/pyro-yocto/releases/download/$VERSION/pyronear-image-prod-pyronear-rpi5.rootfs.wic."{bz2,bmap}
+  ```
+
+* **From your own build.** Follow the [README](../README.md). The files are in
+  `bitbake-builds/pyro-wrynose-pyro-rpi5/build/tmp/deploy/images/pyronear-rpi5/`
+  on the build host, outside the build container.
+
+Then open a terminal in the folder that holds them, and check that both are
+listed:
 
 ```bash
-lsblk
+cd <image-folder>
+ls pyronear-image-prod-pyronear-rpi5.rootfs.wic.*
 ```
 
-Then write the image, from the folder that holds it. For an image you built,
-that is `bitbake-builds/pyro-wrynose-pyro-rpi5/build/tmp/deploy/images/pyronear-rpi5/`
-on the build host, outside the build container.
+Stay in this folder for the next commands. On Linux, if `bmaptool` fails with
+`unknown url type`, it did not find the image in the current folder.
+
+### Before you write
+
+> **Warning:** this erases the whole target disk, at once and without asking.
+> Check the disk name every time: it can change when you plug the card back in.
+
+The commands below only write to a whole removable disk or SD card, so they
+refuse a partition and the internal disk of your computer. They cannot tell
+your card from another card or a USB stick: check the size and the name
+yourself.
+
+Follow the part for your computer, Linux or macOS.
+
+### Linux
+
+Install `bmaptool`, on Debian or Ubuntu:
 
 ```bash
-sudo bmaptool copy pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2 /dev/<sd-card>
-sync
+sudo apt install bmap-tools
 ```
+
+Find the card by its size and model. Use the name of the whole disk, such as
+`sdb` or `mmcblk0`, not a partition such as `sdb1`:
+
+```bash
+lsblk -d -o NAME,SIZE,RM,TRAN,MODEL
+```
+
+Set the name, in place of `sdX`:
+
+```bash
+DISK=sdX
+```
+
+Then unmount the card and write the image:
+
+```bash
+if [ "$(lsblk -dnro TYPE "/dev/$DISK")" = disk ] &&
+  { [ "$(lsblk -dnro RM "/dev/$DISK")" = 1 ] || grep -qsx SD "/sys/block/$DISK/device/type"; }; then
+  sudo umount "/dev/$DISK"?*
+  sudo bmaptool copy pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2 "/dev/$DISK" && sync
+else
+  echo "STOP: $DISK is not a whole removable disk, nothing was written"
+fi
+```
+
+A "not mounted" message from `umount` is harmless.
+
+### macOS
+
+Use `dd`, which comes with macOS: `bmaptool` does not work well there.
+
+Find the card by its size. Use the name of the whole disk, such as `disk4`, not
+a partition such as `disk4s1`. A card in a built-in reader can be listed as
+"internal":
+
+```bash
+diskutil list
+```
+
+Set the name, in place of `diskN`:
+
+```bash
+DISK=diskN
+```
+
+Then unmount the card and write the image:
+
+```bash
+if diskutil info "$DISK" | grep -q "Whole: *Yes" &&
+  diskutil info "$DISK" | grep -q "Removable Media: *Removable"; then
+  diskutil unmountDisk "$DISK" &&
+    bzcat pyronear-image-prod-pyronear-rpi5.rootfs.wic.bz2 | sudo dd of="/dev/r$DISK" ibs=64k obs=4m &&
+    sync && diskutil eject "$DISK"
+else
+  echo "STOP: $DISK is not a whole removable disk, nothing was written"
+fi
+```
+
+`/dev/rdisk4` is the same card as `/dev/disk4`, with faster access. Nothing is
+shown while `dd` writes: press `Ctrl+T` to see the progress. `dd` does not check
+the image, so if `bzcat` prints an error, download the image again and start
+over.
+
+If macOS says that it cannot read the disk, choose "Ignore" or "Eject", never
+"Initialize": it does not know the Linux partitions.
+
+### Image version
 
 The image carries its version, taken from git (see "Versioning" in the
 [README](../README.md)). You will read it on the Pi in the next step.

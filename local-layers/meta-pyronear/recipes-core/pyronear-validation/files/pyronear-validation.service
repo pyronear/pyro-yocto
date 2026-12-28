@@ -1,0 +1,11 @@
+[Unit]
+Description=Pyronear Image Qualification Service
+After=multi-user.target pyronear-health-check.service
+OnFailure=pyronear-validation-failed.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/pyronear-image-check.sh
+
+[Install]
+WantedBy=multi-user.target

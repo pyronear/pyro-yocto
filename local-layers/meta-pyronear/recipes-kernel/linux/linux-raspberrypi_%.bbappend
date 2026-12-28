@@ -1,5 +1,8 @@
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
+# iptables raw table, needed by Docker bridge networks
+SRC_URI:append = " file://docker-iptables-raw.cfg"
+
 # Turn off the subsystems a Pyronear station never uses (sound, other network
 # cards, exotic file systems, ...). See the fragment for what is kept on
 # purpose.
