@@ -28,6 +28,10 @@ FILES:${PN} += " \
 
 # Remove network managment
 # Networkmanager is used
+# rfkill saves the state of the radios in /var/lib, which is volatile here: it
+# cannot keep anything, and it fails at boot because it starts before /var/lib
+# is writable.
 PACKAGECONFIG:remove = " \
     networkd \
+    rfkill \
 "
